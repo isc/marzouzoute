@@ -23,7 +23,8 @@ La liste des mots est lue dans la page du jeu elle-même (les `word: "…"` de s
 le son ne diverge jamais de l'écran. Un mot déjà en MP3 n'est pas refait : supprimer le fichier
 pour le régénérer.
 
-Sur charras, dans l'environnement Whisper de par-choeur, avec la clé de ~/.mistral/api-key
+Whisper est oreille, le Whisper large-v3 commun de charras (home-infra SETUP §35). Sur charras, dans
+l'environnement de par-choeur (phonétique, phonémiseur), avec la clé de ~/.mistral/api-key
 (cf. ~/.claude/MISTRAL.md) :
     ~/Code/par-choeur/spike/.venv/bin/python outils/voix.py b-ou-d
 """
@@ -37,6 +38,7 @@ import sys
 import time
 import unicodedata
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -199,12 +201,23 @@ def attendus(mot: str, texte: str) -> set[str]:
     return {sons_normalises(s.replace("ʼ", "")) for s in resultat}  # ʼ : le h aspiré du dictionnaire
 
 
+OREILLE_URL = "http://127.0.0.1:8114"
+
+
+def entendre(f: Path) -> str:
+    """Ce que Whisper entend dans la prise : oreille, en lot (une dictée d'une appli passe devant), sans
+    filtre de voix (une prise est parlée d'un bout à l'autre)."""
+    q = urllib.parse.urlencode({"language": "fr", "vad_filter": "false", "priority": "batch"})
+    req = urllib.request.Request(f"{OREILLE_URL}/v1/audio/transcriptions?{q}", data=f.read_bytes(),
+                                 headers={"Content-Type": "application/octet-stream", "X-Client": "marzouzoute-voix"})
+    with urllib.request.urlopen(req, timeout=600) as rep:
+        return json.load(rep)["text"]
+
+
 def main(jeu: str):
     sys.path.insert(0, str(PAR_CHOEUR / "serveur"))
     sys.path.insert(0, str(PAR_CHOEUR / "spike"))
     import soundfile as sf
-    import torch  # noqa: F401 — charge cuBLAS/cuDNN, que Whisper (CTranslate2) ne trouve pas seul
-    from faster_whisper import WhisperModel
     from phonetique import _distance, _phrases, prononcer_expressions
     from texte import words
 
@@ -212,7 +225,6 @@ def main(jeu: str):
     pinson = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pinson)
 
-    whisper = WhisperModel("large-v3", device="cuda", compute_type="int8_float16")
     oreille = phonemiseur()
     dossier, sortie = PRISES / jeu, RACINE / "audio" / jeu
     dossier.mkdir(parents=True, exist_ok=True)
@@ -231,8 +243,7 @@ def main(jeu: str):
             f = dossier / f"{slug(mot)}-{n}.wav"
             if not f.exists():
                 dire(texte, f)
-            segments, _ = whisper.transcribe(str(f), language="fr", beam_size=5, temperature=0.0)
-            entendu = " ".join(s.text.strip() for s in segments)
+            entendu = entendre(f)
             attendu, hyp = tuple(words(mot)), tuple(words(entendu))
             prononcer_expressions([attendu, hyp])
             # Écart en sons entre ce qui est dit et le mot. Une prise trop longue pour son texte a bavardé
