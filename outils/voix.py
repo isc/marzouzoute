@@ -38,7 +38,6 @@ import sys
 import time
 import unicodedata
 import urllib.error
-import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -201,19 +200,6 @@ def attendus(mot: str, texte: str) -> set[str]:
     return {sons_normalises(s.replace("ʼ", "")) for s in resultat}  # ʼ : le h aspiré du dictionnaire
 
 
-OREILLE_URL = "http://127.0.0.1:8114"
-
-
-def entendre(f: Path) -> str:
-    """Ce que Whisper entend dans la prise : oreille, en lot (une dictée d'une appli passe devant), sans
-    filtre de voix (une prise est parlée d'un bout à l'autre)."""
-    q = urllib.parse.urlencode({"language": "fr", "vad_filter": "false", "priority": "batch"})
-    req = urllib.request.Request(f"{OREILLE_URL}/v1/audio/transcriptions?{q}", data=f.read_bytes(),
-                                 headers={"Content-Type": "application/octet-stream", "X-Client": "marzouzoute-voix"})
-    with urllib.request.urlopen(req, timeout=600) as rep:
-        return json.load(rep)["text"]
-
-
 def main(jeu: str):
     sys.path.insert(0, str(PAR_CHOEUR / "serveur"))
     sys.path.insert(0, str(PAR_CHOEUR / "spike"))
@@ -243,7 +229,7 @@ def main(jeu: str):
             f = dossier / f"{slug(mot)}-{n}.wav"
             if not f.exists():
                 dire(texte, f)
-            entendu = entendre(f)
+            entendu = pinson.entendre(f, "marzouzoute-voix")  # oreille, en lot
             attendu, hyp = tuple(words(mot)), tuple(words(entendu))
             prononcer_expressions([attendu, hyp])
             # Écart en sons entre ce qui est dit et le mot. Une prise trop longue pour son texte a bavardé
