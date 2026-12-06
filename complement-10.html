@@ -282,8 +282,6 @@
 
       .socket {
         aspect-ratio: 1;
-        display: grid;
-        place-items: center;
         background: #1d0e2e;
         position: relative;
       }
@@ -301,11 +299,16 @@
         border-bottom-right-radius: 19px;
       }
 
+      /* Ce qui se pose dans une case (l'anneau, la lumière, l'appel) la
+         couvre moins une marge en % (`inset`) : la case est carrée, c'est
+         donc un carré centré. Pas de centrage par la grille de la case : sur
+         l'iPad, les ronds en sortaient après une erreur (décembre 2026). */
+
       /* La lumière éteinte : un petit anneau. */
       .socket::before {
         content: "";
-        width: 34%;
-        aspect-ratio: 1;
+        position: absolute;
+        inset: 33%;
         border-radius: 50%;
         border: 2px solid rgba(255, 225, 255, 0.16);
       }
@@ -313,8 +316,7 @@
       /* « Il en manque » : la case vide lance un anneau blanc. */
       .socket .ping {
         position: absolute;
-        width: 60%;
-        aspect-ratio: 1;
+        inset: 20%;
         border-radius: 50%;
         border: 3px solid #fff;
         opacity: 0;
@@ -324,9 +326,11 @@
          dégradé, sans filtre ni ombre animée. */
       .orb {
         position: absolute;
-        width: 72%;
-        aspect-ratio: 1;
         --c: var(--gold);
+      }
+
+      .socket .orb {
+        inset: 14%;
       }
 
       .orb::before,
@@ -400,10 +404,11 @@
         transform-origin: 29px 5px;
       }
 
+      /* Une lumière de trop, posée par left et top sur son point. */
       .fx .orb {
         width: 40px;
-        left: -20px;
-        top: -20px;
+        height: 40px;
+        margin: -20px 0 0 -20px;
       }
 
       /* ===== Jeu ===== */
@@ -1010,11 +1015,11 @@
         { transform: `scale(${s})` },
         { transform: "scale(1)" },
       ]
-      // Un « non » de la tête (propriété `translate`, qui ne dérange pas la
-      // position portée par `transform`).
-      const SHAKE = ["0 0", "-7px 0", "6px 0", "-3px 0", "0 0"].map(
-        (translate) => ({ translate }),
-      )
+      // Un « non » de la tête. Pas de propriété `translate` : l'iPad la mêle
+      // mal à `transform` (bataille navale, novembre 2026).
+      const SHAKE = [0, -7, 6, -3, 0].map((x) => ({
+        transform: `translateX(${x}px)`,
+      }))
 
       function makeOrb(color) {
         const orb = document.createElement("div")
@@ -1186,7 +1191,8 @@
                 const target = spillAt(index - 10)
                 return fly(from, target, k * 80).then(() => {
                   const orb = $("fx").appendChild(makeOrb("pink"))
-                  orb.style.transform = `translate(${target.x}px, ${target.y}px)`
+                  orb.style.left = `${target.x}px`
+                  orb.style.top = `${target.y}px`
                   spilled.push(orb)
                   SFX.pink(index)
                 })
@@ -1313,9 +1319,9 @@
                 animate(
                   o,
                   [
-                    { translate: "0 0", opacity: 1 },
+                    { transform: "translate(0, 0)", opacity: 1 },
                     {
-                      translate: `${(k % 2 ? 1 : -1) * 18}px 160px`,
+                      transform: `translate(${(k % 2 ? 1 : -1) * 18}px, 160px)`,
                       opacity: 0,
                     },
                   ],
