@@ -95,8 +95,12 @@ ou modifies un jeu, pour que tout reste cohérent et fonctionne en production
   hauteur fixe, qui ne défile jamais, enchaîne `height: 100%` sur `html`,
   `body` et le conteneur (memory). `svh` n'aide pas : l'appli installée n'a
   pas de barre de navigateur, donc `svh` y vaut `dvh`. Une taille de plateau
-  tirée de la hauteur se calcule plutôt sur la place qu'a pris le conteneur
-  (`clientHeight` en JS, comme tetris).
+  tirée de la hauteur ne prend pas non plus `vh` ni `dvh`, même dans un
+  `calc()` (2048, sudoku et lettris jusqu'en décembre 2026) : elle se
+  calcule sur la place qu'a prise le conteneur (`clientHeight` en JS, comme
+  tetris), ou sur `--vh`, le `clientHeight` de `html` posé par un petit
+  script dans le `<head>`, avant le premier affichage (2048, sudoku,
+  lettris).
 
 - **Langue** : toute l'interface est en **français**.
 - **Couleurs** : accent principal `#4a90e2` (bleu), fond de page `#f0f2f5`.

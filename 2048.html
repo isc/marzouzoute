@@ -44,7 +44,7 @@
           #fff1b8 45%,
           #f2c832
         );
-        --board-size: min(calc(100vw - 32px), 440px, calc(100dvh - 300px));
+        --board-size: min(calc(100vw - 32px), 440px, calc(var(--vh) - 300px));
       }
 
       * {
@@ -567,6 +567,17 @@
         z-index: 1000;
       }
     </style>
+    <script>
+      // La taille du plateau suit la hauteur vraiment visible, posée ici en
+      // --vh avant le premier affichage : dans l'appli installée sur Android,
+      // 100dvh compte aussi la barre d'état.
+      const fitHeight = () => {
+        const html = document.documentElement
+        html.style.setProperty("--vh", `${html.clientHeight}px`)
+      }
+      fitHeight()
+      window.addEventListener("resize", fitHeight)
+    </script>
     <script src="exit-guard.js"></script>
   </head>
   <body>
