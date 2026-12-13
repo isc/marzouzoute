@@ -634,8 +634,7 @@
          tenir sans défiler sur les petits écrans. */
       .board {
         align-self: center;
-        width: min(100%, 46vh, 400px);
-        width: min(100%, 46dvh, 400px);
+        width: min(100%, calc(0.46 * var(--vh)), 400px);
         padding: 10px;
         border-radius: 20px;
         border: 2px solid var(--pink);
@@ -1125,6 +1124,17 @@
         }
       }
     </style>
+    <script>
+      // La taille du plateau suit la hauteur vraiment visible, posée ici en
+      // --vh avant le premier affichage : dans l'appli installée sur Android,
+      // 100dvh compte aussi la barre d'état.
+      const fitHeight = () => {
+        const html = document.documentElement
+        html.style.setProperty("--vh", `${html.clientHeight}px`)
+      }
+      fitHeight()
+      window.addEventListener("resize", fitHeight)
+    </script>
     <script src="exit-guard.js"></script>
     <script src="voix.js"></script>
     <script src="gros-mots.js"></script>
