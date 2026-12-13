@@ -466,8 +466,7 @@
       }
 
       .stage {
-        --size: min(calc(100vw - 32px), calc(100vh - 270px), 528px);
-        --size: min(calc(100vw - 32px), calc(100dvh - 270px), 528px);
+        --size: min(calc(100vw - 32px), calc(var(--vh) - 270px), 528px);
         width: var(--size);
         margin: 0 auto;
         position: relative;
@@ -829,6 +828,17 @@
         }
       }
     </style>
+    <script>
+      // La taille du plateau suit la hauteur vraiment visible, posée ici en
+      // --vh avant le premier affichage : dans l'appli installée sur Android,
+      // 100dvh compte aussi la barre d'état.
+      const fitHeight = () => {
+        const html = document.documentElement
+        html.style.setProperty("--vh", `${html.clientHeight}px`)
+      }
+      fitHeight()
+      window.addEventListener("resize", fitHeight)
+    </script>
   </head>
   <body>
     <canvas id="confetti"></canvas>
