@@ -243,7 +243,7 @@ def dessiner(a_faire: list[str], invite=lambda mot: f"{DESSINS[mot]}. {STYLE}", 
             [SD / "bin" / "sd-cli", "--diffusion-model", m / "z_image_turbo-Q8_0.gguf", "--vae", m / "ae.sft",
              "--llm", m / "Qwen3-4B-Instruct-2507-Q8_0.gguf", "-p", invite(mot),
              "--cfg-scale", "1.0", "--steps", "8", "-H", str(TAILLE), "-W", str(TAILLE), "--diffusion-fa", "--vae-tiling",
-             "--offload-to-cpu", "-s", str(graine(mot)), "-b", str(NB_ESSAIS), "-o", essai(mot, "%d"),
+             "--linear-type", "dit=i8", "--offload-to-cpu", "-s", str(graine(mot)), "-b", str(NB_ESSAIS), "-o", essai(mot, "%d"),
              "--output-begin-idx", "0"],
             env=env, capture_output=True, text=True)
         if r.returncode:
