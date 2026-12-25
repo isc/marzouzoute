@@ -26,7 +26,6 @@ const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./style.css",
   "./confetti.js",
   "./exit-guard.js",
   "./wake-lock.js",
