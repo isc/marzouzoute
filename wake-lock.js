@@ -14,6 +14,7 @@
 ;(function () {
   var active = true
   var lock = null
+  var asking = false // une seule demande à la fois
 
   window.KeepAwake = {
     setActive: function (on) {
@@ -24,14 +25,19 @@
   }
 
   async function keepAwake() {
-    if (lock || !active || !("wakeLock" in navigator)) return
+    if (lock || asking || !active || !("wakeLock" in navigator)) return
+    asking = true
     try {
       lock = await navigator.wakeLock.request("screen")
       lock.addEventListener("release", function () {
         lock = null
       })
+      // setActive(false) est arrivé pendant la demande.
+      if (!active) lock.release()
     } catch (e) {
       // refusé (batterie faible, onglet masqué…) : on retentera au tap suivant
+    } finally {
+      asking = false
     }
   }
 
