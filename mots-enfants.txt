@@ -306,7 +306,6 @@ lait
 langue
 lapin
 lavoir
-le mien
 lien
 ligne
 ligue

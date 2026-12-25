@@ -575,7 +575,6 @@
         let flagged = [];
         let minesPlaced = false;
         let gameOver = false;
-        let won = false;
         let flagCount = 0;
         let revealedCount = 0;
         let startTime = null;
@@ -718,7 +717,6 @@
             flagged = Array.from({ length: rows }, () => Array(cols).fill(false));
             minesPlaced = false;
             gameOver = false;
-            won = false;
             flagCount = 0;
             revealedCount = 0;
             startTime = null;
@@ -990,7 +988,6 @@
 
         function triggerLoss(explodedR, explodedC) {
             gameOver = true;
-            won = false;
             clearInterval(timerInterval);
             if (window.ExitGuard) ExitGuard.setActive(false);
 
@@ -1032,7 +1029,6 @@
             const totalCells = rows * cols;
             if (revealedCount === totalCells - totalMines) {
                 gameOver = true;
-                won = true;
                 clearInterval(timerInterval);
                 if (window.ExitGuard) ExitGuard.setActive(false);
                 const time = elapsedSeconds();

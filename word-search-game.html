@@ -1523,6 +1523,11 @@
           : swimToSchool(index, cells)
         game.swims.push(swim)
         if (game.found.size === game.words.length) {
+          // Retenue sans attendre les poissons : on peut quitter avant.
+          const done = doneGrids()
+          if (!done.includes(String(game.index))) {
+            writeSetting(DONE_KEY, [...done, game.index].join(","))
+          }
           const current = game
           Promise.all(game.swims).then(() => game === current && win())
         }
@@ -1746,10 +1751,6 @@
 
       function win() {
         if (window.ExitGuard) ExitGuard.setActive(false)
-        const done = doneGrids()
-        if (!done.includes(String(game.index))) {
-          writeSetting(DONE_KEY, [...done, game.index].join(","))
-        }
         sounds.win()
 
         if (!reducedMotion()) {

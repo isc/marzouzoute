@@ -2327,6 +2327,11 @@
             return
           }
           clearPath()
+        } else if (!dragging && last) {
+          // Revenir d'une case retire la lettre, sans valider ce qui reste.
+          tryAddCell(cell.r, cell.c)
+          e.preventDefault()
+          return
         }
         dragging = true
         lastPointerX = point.clientX

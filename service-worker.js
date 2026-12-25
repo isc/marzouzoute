@@ -26,7 +26,6 @@ const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./style.css",
   "./confetti.js",
   "./exit-guard.js",
   "./wake-lock.js",
@@ -79,8 +78,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request, { cache: "no-cache" })
         .then((response) => {
-          const copy = response.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
+          // Une page d'erreur ne remplace pas la bonne version gardée.
+          if (response.ok) {
+            const copy = response.clone()
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
+          }
           return response
         })
         .catch(() =>

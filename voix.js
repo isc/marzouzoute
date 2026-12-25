@@ -53,23 +53,38 @@ window.Voice = (function () {
       files.set(
         word,
         fetch(fileFor(word))
-          .then((r) => (r.ok ? r.arrayBuffer() : null))
-          .catch(() => null),
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+          .catch(() => {
+            files.delete(word) // hors ligne : on réessaiera
+            return null
+          }),
       )
     }
     return files.get(word)
   }
 
-  async function say(word) {
-    const c = wake(300) // avant toute attente : encore dans le geste
+  // On retient la promesse, pas le son : un second appui pendant le décodage
+  // attend le même, car un MP3 ne se décode qu'une fois (decodeAudioData vide
+  // ses données).
+  function decode(word, c) {
     if (!decoded.has(word)) {
-      const data = await load(word)
       decoded.set(
         word,
-        data && c && (await c.decodeAudioData(data).catch(() => null)),
+        load(word)
+          .then((data) => data && c.decodeAudioData(data))
+          .catch(() => null)
+          .then((buffer) => {
+            if (!buffer) decoded.delete(word)
+            return buffer
+          }),
       )
     }
-    const buffer = decoded.get(word)
+    return decoded.get(word)
+  }
+
+  async function say(word) {
+    const c = wake(300) // avant toute attente : encore dans le geste
+    const buffer = c && (await decode(word, c))
     if (!buffer) return speakWithBrowser(word)
     wake(buffer.duration * 1000 + 500)
     const source = c.createBufferSource()

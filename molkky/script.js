@@ -73,7 +73,6 @@ function addPlayer(name, teamId = null) {
   players.push({
     name: name,
     score: 0,
-    missCount: 0,
     eliminated: false,
     history: [],
     teamId: teamId,
@@ -187,8 +186,13 @@ function nextTeam() {
     return
   }
 
-  const currentTeamIndex = activeTeams.indexOf(currentTeamId)
-  currentTeamId = activeTeams[(currentTeamIndex + 1) % activeTeams.length]
+  // On cherche la suivante dans l'ordre de toutes les équipes : celle qui vient
+  // d'être éliminée n'est plus dans activeTeams, et la suivante perdait son tour.
+  const order = teamIds()
+  const start = order.indexOf(currentTeamId)
+  currentTeamId = [...order.slice(start + 1), ...order].find((id) =>
+    activeTeams.includes(id),
+  )
 }
 
 function getActiveTeams() {
@@ -214,7 +218,6 @@ function newGame() {
     player.score = 0
     player.eliminated = false
     player.history = []
-    player.missCount = 0
   })
   currentTeamId = null
   teamPlayerIndexes = {}
