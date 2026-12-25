@@ -1871,6 +1871,8 @@
           wave(cellEls[i], (G.rowOf[i] + G.colOf[i]) * 60)
         setTimeout(
           () => {
+            // Déjà reparti à l'accueil, ou sur une autre grille.
+            if (playing || !$("game").classList.contains("active")) return
             showConfetti()
             $("win").classList.add("active")
           },
