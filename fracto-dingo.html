@@ -1295,6 +1295,7 @@
 
       function goToMenu() {
         if (window.ExitGuard) ExitGuard.setActive(false)
+        game = {} // les minuteurs de la partie quittée ne font plus rien
         showScreen("menu")
       }
 
@@ -1369,8 +1370,10 @@
         document.getElementById(`${game.mode}-streak`).textContent =
           game.streak >= 2 ? `🔥${game.streak}` : ""
 
+        const current = game
         setTimeout(
           () => {
+            if (game !== current) return
             game.round++
             if (game.round >= TOTAL_ROUNDS) {
               endGame()
@@ -1618,6 +1621,7 @@
         updateMemoryCard(idx)
 
         if (game.flippedIndices.length === 2) {
+          const current = game
           game.moves++
           game.locked = true
           updateMemoryInfo()
@@ -1649,10 +1653,11 @@
             }, 800)
 
             if (game.matchedPairs >= game.totalPairs) {
-              setTimeout(() => endGame(), 600)
+              setTimeout(() => game === current && endGame(), 600)
             }
           } else {
             setTimeout(() => {
+              if (game !== current) return
               c1.flipped = false
               c2.flipped = false
               game.flippedIndices = []
