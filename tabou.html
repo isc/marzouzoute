@@ -1771,8 +1771,10 @@
         if (!running) return
         const kind = delta > 0 ? "found" : "taboo"
         feedback(kind, button)
-        scores[currentTeam] = Math.max(0, scores[currentTeam] + delta)
-        roundPoints += delta
+        // Le score ne descend pas sous 0 : le bilan du tour non plus.
+        const before = scores[currentTeam]
+        scores[currentTeam] = Math.max(0, before + delta)
+        roundPoints += scores[currentTeam] - before
         updateScores()
         floatPoint(delta)
         if (scores[currentTeam] >= target) {
@@ -1848,7 +1850,6 @@
         stopPlay()
         play("ring")
         popSfx("DRIIING !", TEAM_COLORS[currentTeam], 1200)
-        if (window.ExitGuard) ExitGuard.setActive(false)
         // La sonnerie éclate sur la carte, puis on passe au bilan.
         setTimeout(showRoundEnd, 1150)
       }

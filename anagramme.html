@@ -1510,11 +1510,16 @@
       // On réagit une fois la dernière bille posée.
       function checkAnswer() {
         const guess = slots.map((id) => tiles[id].norm).join("")
-        if (guess === normalizedWord) {
+        // Un autre mot de la liste, fait des mêmes lettres, est juste aussi.
+        const found =
+          guess === normalizedWord
+            ? secretWord
+            : words.find((w) => normalize(w) === guess)
+        if (found) {
           gameOver = true
           if (window.ExitGuard) ExitGuard.setActive(false)
           registerWin()
-          Explications.show($("explain"), secretWord, { kid: true })
+          Explications.show($("explain"), found, { kid: true })
           setButtons({ disabled: true, done: false })
           updatePads()
           later(illuminate, flightMs() + 80)
