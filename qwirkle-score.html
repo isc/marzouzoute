@@ -1114,15 +1114,16 @@
         const z = $("endZone")
         if (S.over) {
           const rank = ranking()
+          const tie = S.winner === null
           z.innerHTML = `<div class="final card">
             <div class="top">
               <svg class="crown" viewBox="0 0 40 40"><rect x="2" y="2" width="36" height="36" rx="9" fill="var(--tile)"/><path d="M9 28l-1.5-14 7 6L20 10l5.5 10 7-6L31 28z" fill="var(--yellow)" stroke="var(--yellow)" stroke-width="1.5" stroke-linejoin="round"/></svg>
-              <div><strong>${esc(rank[0].name)} gagne !</strong><span>${total(rank[0])} points</span></div>
+              <div><strong>${tie ? "Égalité !" : esc(rank[0].name) + " gagne !"}</strong><span>${total(rank[0])} points</span></div>
             </div>
             ${
               rank.length > 1
                 ? `<div class="rest">${rank
-                    .slice(1)
+                    .slice(tie ? 0 : 1)
                     .map(
                       (p) => `<span>${esc(p.name)} <b>${total(p)}</b></span>`,
                     )
@@ -1146,9 +1147,11 @@
         const i = lastScorer()
         const before = total(S.players[i])
         S.players[i].turns.push(6)
-        S.log.push({ p: i, v: 6 })
+        S.log.push({ p: i, v: 6, active: S.active })
         S.over = true
-        S.winner = S.players.indexOf(ranking()[0])
+        const [first, second] = ranking()
+        const tie = second && total(first) === total(second)
+        S.winner = tie ? null : S.players.indexOf(first)
         render()
         save()
         scored(i, before)
@@ -1256,7 +1259,7 @@
         const last = S.log.pop()
         if (!last) return shake($("undo"))
         S.players[last.p].turns.pop()
-        S.active = last.p
+        S.active = last.active ?? last.p // « Fin de partie » ne change pas la main
         S.over = false
         S.winner = null
         render()
