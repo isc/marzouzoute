@@ -20,12 +20,6 @@ concurrency:
   cancel-in-progress: false
   queue: max
 
-# peaceiris/actions-gh-pages@v4 déclare encore Node.js 20 et le maintainer
-# n'a pas publié de v5. À partir de 2026-06-02, GitHub force Node 24 par
-# défaut ; on opt-in maintenant pour repérer une éventuelle incompatibilité.
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -37,36 +31,12 @@ jobs:
         with:
           ref: main
 
-      # Témoin du commit publié, lu par la dernière étape (comme .preview-sha).
-      - name: Write deployment marker
-        run: |
-          sha=$(git rev-parse HEAD)
-          echo "$sha" > .deploy-sha
-          echo "DEPLOY_SHA=$sha" >> "$GITHUB_ENV"
-
-      # Site statique « nobuild » : on publie le dépôt tel quel à la RACINE de
-      # la branche gh-pages. `keep_files: true` préserve le dossier `previews/`
-      # écrit par le workflow de preview, pour que les previews survivent aux
-      # déploiements de main. `exclude_assets` retire le superflu non-web.
-      #
-      # Filet de secours : la file ci-dessus sérialise toutes les écritures
-      # gh-pages de ce dépôt, mais rien n'interdit une écriture venue d'ailleurs
-      # (push manuel), et peaceiris ne retente pas un push refusé (« cannot
-      # lock ref »). Chaque tentative re-clone gh-pages, donc la seconde repart
-      # de la référence à jour.
+      # La racine de gh-pages devient la copie exacte de main, à previews/ près : un
+      # fichier retiré de main quitte aussi le site.
       - name: Publish to gh-pages (root)
-        uses: Wandalen/wretry.action@v3.8.0
-        with:
-          action: peaceiris/actions-gh-pages@v4
-          attempt_limit: 3
-          attempt_delay: 5000
-          with: |
-            github_token: ${{ secrets.GITHUB_TOKEN }}
-            publish_dir: .
-            publish_branch: gh-pages
-            keep_files: true
-            exclude_assets: ".github,.gitignore,.prettierrc,README.md,TODO.md"
-            commit_message: "deploy: main @ ${{ env.DEPLOY_SHA }}"
+        run: |
+          echo "DEPLOY_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          .github/scripts/publier.sh
 
       # Le push ne met pas le site en ligne : c'est pages-build-deployment (géré
       # par GitHub), qui échoue parfois de façon transitoire, laissant le site

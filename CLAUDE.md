@@ -278,7 +278,10 @@ vraiment réglé.
 
 ## Déploiement (pour info)
 
-- Push sur `main` → publication sur GitHub Pages.
+- Push sur `main` → publication sur GitHub Pages. La racine de `gh-pages` est la
+  copie exacte de `main` (`.github/scripts/publier.sh`, `--a-blanc` pour voir
+  sans publier) : un fichier retiré de `main` quitte le site, seul `previews/`
+  est gardé.
 - Chaque PR → preview isolée déployée automatiquement, avec lien posté en
   commentaire. C'est cette preview qui sert à tester un nouveau jeu avant merge.
 - **Tout workflow qui écrit sur `gh-pages` rejoint le groupe de concurrence
