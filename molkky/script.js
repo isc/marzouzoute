@@ -73,7 +73,6 @@ function addPlayer(name, teamId = null) {
   players.push({
     name: name,
     score: 0,
-    missCount: 0,
     eliminated: false,
     history: [],
     teamId: teamId,
@@ -219,7 +218,6 @@ function newGame() {
     player.score = 0
     player.eliminated = false
     player.history = []
-    player.missCount = 0
   })
   currentTeamId = null
   teamPlayerIndexes = {}

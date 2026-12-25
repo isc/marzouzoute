@@ -67,10 +67,6 @@
         setActive: function (active) {
             explicitActive = !!active;
             if (active) arm();
-        },
-        // Fall back to the automatic interaction heuristic.
-        reset: function () {
-            explicitActive = null;
         }
     };
 })();
