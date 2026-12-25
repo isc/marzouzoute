@@ -148,6 +148,10 @@ ou modifies un jeu, pour que tout reste cohérent et fonctionne en production
   à la main. Un jeu qui montre de lui-même un mot tiré du dictionnaire
   écarte les gros mots : `SWEAR_WORD`, dans `gros-mots.js` ; le joueur, lui,
   peut taper n'importe quel mot qui existe.
+- **Anagrammes** : `anagrammes.txt`, les vrais mots faits des mêmes lettres
+  qu'un mot d'Anagramme, sans les gros mots. Fabriqué par
+  `outils/anagrammes.js`, à relancer (puis `outils/explications.py`) quand
+  `mots-enfants.txt`, `dictionnaire.txt` ou `gros-mots.js` change.
 - **Explications de mots** : `explications/<lettre>.json` dit, pour chaque mot
   de 3 à 9 lettres, sa forme accentuée, ce qu'il est (« le verbe creuser, au
   présent, avec « ils » ou « elles » ») et la définition pour enfants des

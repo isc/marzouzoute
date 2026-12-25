@@ -230,6 +230,12 @@ def mots_enfants():
     return {normalise(m): m for m in lignes if m and " " not in m}
 
 
+def anagrammes():
+    """Les mots d'anagrammes.txt (outils/anagrammes.js), que l'enfant peut trouver à la place du mot du jeu."""
+    lignes = (RACINE / "anagrammes.txt").read_text(encoding="utf-8").splitlines()
+    return [m for m in lignes if m and not m.startswith("#")]
+
+
 def ecrire(nom, des_mots, definitions):
     """Écrit explications/<nom>.json ; rend le nombre de ses mots qui ont une définition."""
     lemmes = [e[2] for e in des_mots.values() if len(e) > 2]
@@ -257,7 +263,8 @@ def main():
     definis = sum(ecrire(lettre, des_mots, definitions) for lettre, des_mots in par_lettre.items())
     print(f"explications/ : {len(mots)} mots, {definis} avec définition")
     # Sutom, le pendu et l'anagramme ne montrent que des mots d'enfants : un petit fichier leur suffit.
-    enfants = expliques(enfants)
+    # L'anagramme explique aussi le mot trouvé à la place du sien.
+    enfants = expliques({m: mots[m] for m in anagrammes() if m in mots} | enfants)
     print(f"explications/enfants.json : {len(enfants)} mots, {ecrire('enfants', enfants, definitions)} avec définition")
 
 
