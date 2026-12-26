@@ -9,11 +9,12 @@ explications/<lettre>.json, et un pour les mots de mots-enfants.txt, explication
      "definitions": {"creuser": "…", …}}
 Le troisième champ, quand il y est, est le mot dont la définition suit.
 
-Un mot de mots-enfants.txt a toujours une définition. Quand il est trop courant pour en avoir une dans
-definitions.json (courage), ou que le script lui préfère un autre sens que celui d'un enfant (peigne, du
-verbe peindre), elle est écrite à la main dans outils/definitions-enfants.json, qui passe avant :
-{mot: [nature, définition]}, la nature à null si celle du script convient. Un quatrième champ, 1, dit
-alors que la définition ne vient pas du Wiktionnaire.
+Un mot de mots-enfants.txt ou d'anagrammes.txt a toujours une définition. Quand il est trop courant pour
+en avoir une dans definitions.json (courage), ou que le script lui préfère un autre sens que celui d'un
+enfant (peigne, du verbe peindre), elle est écrite à la main dans outils/definitions-enfants.json, qui
+passe avant : {mot: [nature, définition]}, la nature à null si celle du script convient. Le mot est la
+forme montrée (laisse) ou son lemme (aimer, pour aimons). Un quatrième champ, 1, dit alors que la
+définition ne vient pas du Wiktionnaire.
 
 Pour tout refaire :
     python3 outils/explications.py
@@ -170,7 +171,7 @@ def fusionner(entrees):
 
 
 def analyser():
-    """{MOT: (forme, phrase, lemme à définir ou None)} pour le dictionnaire, de même pour les mots d'enfants,
+    """{MOT: (forme, phrase, lemme)} pour le dictionnaire, de même pour les mots d'enfants,
     et {lemme à définir: sa nature}."""
     entrees = list(fusionner(list(lexique())))
     # Grammalecte répartit les occurrences d'une forme entre ses analyses : « portes » compte 2,8 millions
@@ -209,8 +210,8 @@ def analyser():
         if not retenues:
             return None
         premiere = retenues[0][1]
-        lemme = premiere.lemme if par_lemme[premiere.lemme] < COURANT else None
-        if lemme:
+        lemme = premiere.lemme
+        if par_lemme[lemme] < COURANT:
             a_definir[lemme] = nature_lisible(natures_du_lemme[lemme])
         return forme, ", ou ".join(t for t, _ in retenues), lemme
 
@@ -239,6 +240,12 @@ def mots_enfants():
     return {normalise(m): m for m in lignes if m and " " not in m}
 
 
+def anagrammes():
+    """Les mots d'anagrammes.txt (outils/anagrammes.js), que l'enfant peut trouver à la place du mot du jeu."""
+    lignes = (RACINE / "anagrammes.txt").read_text(encoding="utf-8").splitlines()
+    return [m for m in lignes if m and not m.startswith("#")]
+
+
 def ecrire(nom, des_mots, definitions):
     """Écrit explications/<nom>.json ; rend le nombre de ses mots qui ont une définition."""
     lemmes = [e[2] for e in des_mots.values() if len(e) > 2]
@@ -249,15 +256,22 @@ def ecrire(nom, des_mots, definitions):
 
 
 def main():
-    mots, enfants, _ = analyser()
-    # Sans leur nature, et sans les mots vides ou écartés.
-    definitions = {lemme: d for lemme, (_, d) in lire_definitions().items() if d}
+    mots, enfants, a_definir = analyser()
+    # Sans leur nature, et sans les mots courants, vides ou écartés.
+    definitions = {lemme: d for lemme, (_, d) in lire_definitions().items() if d and lemme in a_definir}
 
-    def expliques(des_mots):
-        return {
-            mot: [forme, texte] + ([lemme] if lemme in definitions else [])
-            for mot, (forme, texte, lemme) in sorted(des_mots.items())
-        }
+    def expliques(des_mots, maison={}):
+        """Les entrées du fichier. Les définitions écrites à la main (maison) passent avant, celle de la
+        forme (laisse) d'abord, puis celle de son lemme (aimer pour aimons)."""
+        entrees = {}
+        for mot, (forme, texte, lemme) in sorted(des_mots.items()):
+            if forme in maison:
+                entrees[mot] = [forme, maison[forme][0] or texte, forme, 1]
+            elif lemme in maison:
+                entrees[mot] = [forme, texte, lemme, 1]
+            else:
+                entrees[mot] = [forme, texte] + ([lemme] if lemme in definitions else [])
+        return entrees
 
     par_lettre = defaultdict(dict)
     for mot, explication in expliques(mots).items():
@@ -266,11 +280,10 @@ def main():
     definis = sum(ecrire(lettre, des_mots, definitions) for lettre, des_mots in par_lettre.items())
     print(f"explications/ : {len(mots)} mots, {definis} avec définition")
     # Sutom, le pendu et l'anagramme ne montrent que des mots d'enfants : un petit fichier leur suffit.
-    enfants = expliques(enfants)
-    for mot, (nature, definition) in lire_definitions(DEFINITIONS_ENFANTS).items():
-        cle = normalise(mot)
-        enfants[cle] = [mot, nature or enfants[cle][1], mot, 1]
-        definitions[mot] = definition
+    # L'anagramme explique aussi le mot trouvé à la place du sien.
+    maison = lire_definitions(DEFINITIONS_ENFANTS)
+    definitions |= {mot: d for mot, (_, d) in maison.items()}
+    enfants = expliques({m: mots[m] for m in anagrammes() if m in mots} | enfants, maison)
     definis = ecrire("enfants", enfants, definitions)
     print(f"explications/enfants.json : {len(enfants)} mots, {definis} avec définition")
     if sans := [forme for forme, _, *definie in enfants.values() if not definie]:
