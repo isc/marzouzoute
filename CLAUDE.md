@@ -152,7 +152,10 @@ ou modifies un jeu, pour que tout reste cohérent et fonctionne en production
   de 3 à 9 lettres, sa forme accentuée, ce qu'il est (« le verbe creuser, au
   présent, avec « ils » ou « elles » ») et la définition pour enfants des
   mots peu courants ; `explications/enfants.json`, bien plus petit, en fait
-  autant pour les mots de `mots-enfants.txt`. Fabriqué par
+  autant pour les mots de `mots-enfants.txt`, qui ont tous une définition :
+  un mot nouveau que le script annonce « sans définition », ou dont le sens
+  du Wiktionnaire n'est pas celui d'un enfant, s'écrit à la main dans
+  `outils/definitions-enfants.json`. Fabriqué par
   `outils/explications.py`, d'après Grammalecte et `outils/definitions.json`
   (définitions du Wiktionnaire réécrites par Claude, `outils/definitions.py`) :
   jamais à la main. Un jeu les affiche avec

@@ -1,6 +1,6 @@
 """Les explications des jeux de mots (le mot le plus long, Lettris, Sutom, le pendu, l'anagramme) :
 sous un mot montré, ce qu'il est (« le verbe creuser, au présent, avec « ils » ou « elles » ») et,
-pour un mot peu courant, sa définition. Les jeux les affichent avec explications.js.
+pour un mot peu courant ou un mot d'enfant, sa définition. Les jeux les affichent avec explications.js.
 
 La grammaire vient des étiquettes du lexique de Grammalecte (outils/dictionnaire.py), les définitions
 de outils/definitions.json (outils/definitions.py). Un fichier par première lettre,
@@ -8,6 +8,13 @@ explications/<lettre>.json, et un pour les mots de mots-enfants.txt, explication
     {"mots": {"CREUSENT": ["creusent", "le verbe creuser, au présent, …", "creuser"], …},
      "definitions": {"creuser": "…", …}}
 Le troisième champ, quand il y est, est le mot dont la définition suit.
+
+Un mot de mots-enfants.txt a toujours une définition. Quand il est trop courant pour en avoir une dans
+definitions.json (courage), ou que le Wiktionnaire l'emmène loin de l'enfant (bille, un tronc d'arbre),
+elle est écrite à la main, avec sa nature, dans outils/definitions-enfants.json, qui passe avant. Le
+champ « maison » de enfants.json liste ces mots-là : leur définition ne doit rien au Wiktionnaire.
+
+Pour tout refaire :
     python3 outils/explications.py
 """
 
@@ -21,6 +28,7 @@ from dictionnaire import RACINE, lexique, normalise
 # le mot : pas de définition. En dessous (avoine, babiole, scansion), on la donne.
 COURANT = 10**6.5
 DEFINITIONS = RACINE / "outils" / "definitions.json"
+DEFINITIONS_ENFANTS = RACINE / "outils" / "definitions-enfants.json"
 LICENCE = (
     "Grammaire : lexique de Grammalecte, MPL 2.0. Définitions : d'après le Wiktionnaire "
     "(extraction kaikki.org), CC BY-SA 4.0, réécrites pour les enfants."
@@ -220,8 +228,8 @@ def analyser():
     return mots, enfants, a_definir
 
 
-def lire_definitions():
-    return json.loads(DEFINITIONS.read_text(encoding="utf-8")) if DEFINITIONS.exists() else {}
+def lire_definitions(chemin=DEFINITIONS):
+    return json.loads(chemin.read_text(encoding="utf-8")) if chemin.exists() else {}
 
 
 def mots_enfants():
@@ -230,11 +238,11 @@ def mots_enfants():
     return {normalise(m): m for m in lignes if m and " " not in m}
 
 
-def ecrire(nom, des_mots, definitions):
+def ecrire(nom, des_mots, definitions, **autres_champs):
     """Écrit explications/<nom>.json ; rend le nombre de ses mots qui ont une définition."""
     lemmes = [e[2] for e in des_mots.values() if len(e) > 2]
     fichier = {"licence": LICENCE, "mots": des_mots, "definitions": {l: definitions[l] for l in sorted(set(lemmes))}}
-    texte = json.dumps(fichier, ensure_ascii=False, separators=(",", ":"))
+    texte = json.dumps(fichier | autres_champs, ensure_ascii=False, separators=(",", ":"))
     (RACINE / "explications" / f"{nom}.json").write_text(texte, encoding="utf-8")
     return len(lemmes)
 
@@ -257,8 +265,13 @@ def main():
     definis = sum(ecrire(lettre, des_mots, definitions) for lettre, des_mots in par_lettre.items())
     print(f"explications/ : {len(mots)} mots, {definis} avec définition")
     # Sutom, le pendu et l'anagramme ne montrent que des mots d'enfants : un petit fichier leur suffit.
-    enfants = expliques(enfants)
-    print(f"explications/enfants.json : {len(enfants)} mots, {ecrire('enfants', enfants, definitions)} avec définition")
+    maison = lire_definitions(DEFINITIONS_ENFANTS)
+    enfants = expliques(enfants) | {normalise(mot): [mot, nature, mot] for mot, (nature, _) in maison.items()}
+    definitions |= {mot: d for mot, (_, d) in maison.items()}
+    definis = ecrire("enfants", enfants, definitions, maison=list(maison))
+    print(f"explications/enfants.json : {len(enfants)} mots, {definis} avec définition")
+    if sans := [forme for forme, _, *lemme in enfants.values() if not lemme]:
+        print(f"Sans définition, à écrire dans {DEFINITIONS_ENFANTS.name} :", ", ".join(sans))
 
 
 if __name__ == "__main__":
