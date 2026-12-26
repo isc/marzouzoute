@@ -11,10 +11,13 @@
 //
 // show() vide el, puis y met deux paragraphes au plus, que le jeu habille :
 //   <p><b>creusent</b> : le verbe creuser, au présent, ….</p>
-//   <p class="definition">« creuser » : ….<small> (d'après le Wiktionnaire)</small></p>
-// Rien n'apparaît si le mot est inconnu, ou hors ligne, ni pour un gros mot
-// si la page charge gros-mots.js. Un mot vide efface l'explication en cours
-// de chargement.
+//   <p class="definition">« creuser » : ….</p>
+// Rien n'apparaît si le mot est inconnu ou n'a que sa nature à montrer (« un
+// nom masculin »), ou hors ligne, ni pour un gros mot si la page charge
+// gros-mots.js. Un mot vide efface l'explication en cours de chargement.
+//
+// Le Wiktionnaire, dont viennent la plupart des définitions, est crédité dans
+// le menu de l'accueil et le README (sa licence, CC BY-SA, le demande).
 window.Explications = (function () {
   const files = new Map()
 
@@ -61,8 +64,7 @@ window.Explications = (function () {
     const entry = data && data.mots[mot]
     // Un autre mot a pu être demandé pendant le chargement.
     if (!entry || el.dataset.word !== mot) return
-    // ours : la définition est de nous, pas du Wiktionnaire.
-    const [form, what, lemma, ours] = entry
+    const [form, what, lemma] = entry
     const line = document.createElement("p")
     const bold = document.createElement("b")
     bold.textContent = form
@@ -71,12 +73,7 @@ window.Explications = (function () {
     if (lemma) {
       const definition = document.createElement("p")
       definition.className = "definition"
-      definition.append(`« ${lemma} » : ${data.definitions[lemma]}.`)
-      if (!ours) {
-        const credit = document.createElement("small")
-        credit.textContent = " (d'après le Wiktionnaire)"
-        definition.append(credit)
-      }
+      definition.textContent = `« ${lemma} » : ${data.definitions[lemma]}.`
       el.append(definition)
     }
   }
