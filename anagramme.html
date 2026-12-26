@@ -896,6 +896,21 @@
         return str.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase()
       }
 
+      // Les vrais mots faits des mêmes lettres qu'un mot du jeu : « niche » pour
+      // « chien » (outils/anagrammes.js). Sans eux, seul le mot tiré est juste.
+      const anagrams = new Set()
+      async function loadAnagrams() {
+        try {
+          const res = await fetch("anagrammes.txt")
+          if (!res.ok) return
+          for (const line of (await res.text()).split("\n"))
+            if (line && !line.startsWith("#")) anagrams.add(line)
+        } catch (err) {
+          // hors ligne : tant pis
+        }
+      }
+      loadAnagrams()
+
       async function loadWords() {
         if (words) return words
         try {
@@ -1520,16 +1535,12 @@
       // On réagit une fois la dernière bille posée.
       function checkAnswer() {
         const guess = slots.map((id) => tiles[id].norm).join("")
-        // Un autre mot de la liste, fait des mêmes lettres, est juste aussi.
-        const found =
-          guess === normalizedWord
-            ? secretWord
-            : words.find((w) => normalize(w) === guess)
-        if (found) {
+        // Un autre vrai mot fait des mêmes lettres est juste aussi.
+        if (guess === normalizedWord || anagrams.has(guess)) {
           gameOver = true
           if (window.ExitGuard) ExitGuard.setActive(false)
           registerWin()
-          Explications.show($("explain"), found, { kid: true })
+          Explications.show($("explain"), guess, { kid: true })
           setButtons({ disabled: true, done: false })
           updatePads()
           later(illuminate, flightMs() + 80)

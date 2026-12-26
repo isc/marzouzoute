@@ -133,6 +133,12 @@
             flex-shrink: 0;
         }
 
+        /* Partie nulle : les deux camps côte à côte. */
+        .turn.draw .avatar {
+            display: flex;
+            width: 80px;
+        }
+
         .turn.win {
             color: var(--red-pencil);
         }
@@ -762,6 +768,7 @@
                 <li>Quand on peut prendre, <strong>c'est obligatoire</strong>. Et si on peut enchaîner plusieurs sauts (une <strong>rafle</strong>), on les fait tous.</li>
                 <li>Arrivé tout au bout du plateau, on gagne une <strong>couronne</strong> : on devient une dame, qui glisse en diagonale aussi loin qu'elle veut.</li>
                 <li>Celui qui n'a plus de personnages, ou qui ne peut plus bouger, a perdu.</li>
+                <li>Si chacun joue 25 coups de dames de suite sans prise, et sans bouger un personnage sans couronne, la partie est <strong>nulle</strong>.</li>
             </ul>
         </div>
 
@@ -784,12 +791,15 @@
         const FORWARD = { red: -1, black: 1 };
         // Au bout de ce nombre de tours sans bouger, un personnage s'endort.
         const NAP_AFTER = 6;
+        // Partie nulle après ce nombre de coups de dames de chaque joueur, sans prise ni coup de pion.
+        const DRAW_AFTER = 25;
         const BOUNCY = 'cubic-bezier(0.3, 1.6, 0.5, 1)';
 
         // Each cell is null or { color: 'red'|'black', dame: bool, id, rest }
         let board = [];
         let currentPlayer = 'red';
-        let winner = null; // 'red' | 'black' once the game is over
+        let winner = null; // 'red' | 'black' | 'draw' once the game is over
+        let quietMoves = 0; // coups de dames de suite, les deux camps ensemble, sans prise ni coup de pion
         let selected = null; // {r, c}
         let movesByOrigin = new Map(); // "r,c" -> array of move objects { to:[r,c], captures:[[r,c],...], hops:[[r,c],...] }
         let captureMode = false; // true if any capture exists for current player
@@ -1087,6 +1097,7 @@
                 blip(420, 140, 0.18, 'triangle', 0.08, delay);
             },
             crown: () => [523, 659, 784, 1047].forEach((f, i) => blip(f, null, 0.2, 'triangle', 0.1, i * 0.09)),
+            draw: () => [523, 440, 523].forEach((f, i) => blip(f, null, 0.22, 'triangle', 0.1, i * 0.15)),
             win: () => [523, 659, 784, 659, 784, 1047].forEach((f, i) => blip(f, null, 0.22, 'square', 0.05, i * 0.13)),
         };
 
@@ -1146,6 +1157,7 @@
             }
             currentPlayer = 'red';
             winner = null;
+            quietMoves = 0;
             selected = null;
             chainPiece = null;
             pieceEls.forEach((el) => el.remove());
@@ -1319,6 +1331,7 @@
 
         // L'humeur (le visage) et l'animation du corps d'un personnage.
         function stateFor(piece, key, selKey, playable, threatened) {
+            if (winner === 'draw') return ['happy', ''];
             if (winner) return piece.color === winner ? ['happy', 'cheer'] : ['dizzy', ''];
             if (key === selKey) return ['happy', 'excited'];
             if (threatened.has(key)) return ['scared', 'tremble'];
@@ -1502,6 +1515,7 @@
             }
             const moved = board[toR][toC];
             moved.rest = 0;
+            quietMoves = moved.dame && move.captures.length === 0 ? quietMoves + 1 : 0;
             // Promotion
             let promoted = false;
             if (!moved.dame) {
@@ -1566,7 +1580,9 @@
             if (movesByOrigin.size === 0) {
                 // Current player has no legal moves -> they lose
                 endGame(opponent(currentPlayer));
+                return;
             }
+            if (quietMoves >= 2 * DRAW_AFTER) endGame('draw');
         }
 
         function endGame(won) {
@@ -1575,9 +1591,13 @@
             movesByOrigin = new Map();
             renderBoard();
             updateStatus();
-            saveScore(won);
-            SFX.win();
-            if (typeof showConfetti === 'function') showConfetti();
+            if (won === 'draw') {
+                SFX.draw();
+            } else {
+                saveScore(won);
+                SFX.win();
+                if (typeof showConfetti === 'function') showConfetti();
+            }
             document.getElementById('newGameBtn').style.display = 'block';
         }
 
@@ -1596,14 +1616,20 @@
 
         // Le bandeau du haut (à qui le tour, consigne) et les prises.
         function updateStatus() {
-            document.getElementById('turnAvatar').innerHTML = characterHTML(winner || currentPlayer, !!winner, 'happy');
+            document.getElementById('turnAvatar').innerHTML = winner === 'draw'
+                ? characterHTML('red', true, 'happy') + characterHTML('black', true, 'happy')
+                : characterHTML(winner || currentPlayer, !!winner, 'happy');
             document.getElementById('turn').classList.toggle('win', !!winner);
-            document.getElementById('turnText').textContent = winner
+            document.getElementById('turn').classList.toggle('draw', winner === 'draw');
+            document.getElementById('turnText').textContent = winner === 'draw'
+                ? 'Partie nulle !'
+                : winner
                 ? `Les ${LABELS[winner]} ont gagné !`
                 : `Au tour des ${LABELS[currentPlayer]}`;
 
             let hint = '';
-            if (!winner && chainPiece) hint = 'Encore un saut !';
+            if (winner === 'draw') hint = `${DRAW_AFTER} coups de dames chacun sans prise : personne ne gagne.`;
+            else if (!winner && chainPiece) hint = 'Encore un saut !';
             else if (!winner && captureMode) hint = 'Il faut prendre !';
             const hintEl = document.getElementById('hint');
             if (hintEl.textContent !== hint) hintEl.textContent = hint;
