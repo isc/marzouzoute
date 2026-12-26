@@ -1122,6 +1122,16 @@
         color: var(--muted);
       }
 
+      .menu-credit {
+        padding: 0.6rem 0.8rem 0;
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+
+      .menu-credit a {
+        color: inherit;
+      }
+
       .pill-new {
         flex-shrink: 0;
         min-width: 1.6rem;
@@ -1593,6 +1603,14 @@
               </span>
             </span>
           </button>
+          <p class="menu-credit">
+            Définitions des mots d'après le
+            <a href="https://fr.wiktionary.org">Wiktionnaire</a>, réécrites pour
+            les enfants (<a
+              href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr"
+              >CC BY-SA 4.0</a
+            >).
+          </p>
         </div>
       </div>
     </dialog>
@@ -3219,6 +3237,11 @@
          jeu, « titre » donne le nom et l'icône de Marzouzoute le dessin. -->
     <script type="application/json" id="nouveautes-data">
       [
+        {
+          "date": "2026-12-26",
+          "jeu": "mot-le-plus-long",
+          "texte": "Sous un mot, on lit sa définition ou d'où il vient, plus jamais « un nom masculin » tout seul. Dans Lettris aussi."
+        },
         {
           "date": "2026-12-26",
           "jeu": "dames",
