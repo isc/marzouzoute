@@ -158,9 +158,10 @@ ou modifies un jeu, pour que tout reste cohérent et fonctionne en production
   présent, avec « ils » ou « elles » ») et la définition pour enfants des
   mots peu courants ; `explications/enfants.json`, bien plus petit, en fait
   autant pour les mots de `mots-enfants.txt` et d'`anagrammes.txt`, qui ont
-  tous une définition. Fabriqué par `outils/explications.py`, d'après
-  Grammalecte et `outils/definitions.json` (définitions du Wiktionnaire réécrites par
-  Claude, `outils/definitions.py`) : jamais à la main. Un mot d'enfant que
+  tous une définition. Un mot sans définition dont on ne dirait que « un nom
+  masculin » n'y est pas. Fabriqué par `outils/explications.py`, d'après
+  Grammalecte et `outils/definitions.json` (définitions du Wiktionnaire
+  réécrites par Claude, `outils/definitions.py`) : jamais à la main. Un mot d'enfant que
   le script annonce « sans définition » s'ajoute, lui, à la main dans
   `outils/definitions-enfants.json`. Un jeu les affiche avec
   `<script src="explications.js"></script>` et
