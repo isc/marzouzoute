@@ -12,7 +12,6 @@
 // show() vide el, puis y met deux paragraphes au plus, que le jeu habille :
 //   <p><b>creusent</b> : le verbe creuser, au présent, ….</p>
 //   <p class="definition">« creuser » : ….<small> (d'après le Wiktionnaire)</small></p>
-// Le Wiktionnaire n'est pas cité pour nos propres définitions (data.maison).
 // Rien n'apparaît si le mot est inconnu, ou hors ligne, ni pour un gros mot
 // si la page charge gros-mots.js. Un mot vide efface l'explication en cours
 // de chargement.
@@ -62,7 +61,8 @@ window.Explications = (function () {
     const entry = data && data.mots[mot]
     // Un autre mot a pu être demandé pendant le chargement.
     if (!entry || el.dataset.word !== mot) return
-    const [form, what, lemma] = entry
+    // ours : la définition est de nous, pas du Wiktionnaire.
+    const [form, what, lemma, ours] = entry
     const line = document.createElement("p")
     const bold = document.createElement("b")
     bold.textContent = form
@@ -72,7 +72,7 @@ window.Explications = (function () {
       const definition = document.createElement("p")
       definition.className = "definition"
       definition.append(`« ${lemma} » : ${data.definitions[lemma]}.`)
-      if (!(data.maison || []).includes(lemma)) {
+      if (!ours) {
         const credit = document.createElement("small")
         credit.textContent = " (d'après le Wiktionnaire)"
         definition.append(credit)
