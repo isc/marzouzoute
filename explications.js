@@ -1,9 +1,9 @@
 // Les explications des mots : ce qu'est un mot (« le verbe creuser, au
-// présent, avec « ils » ou « elles » ») et, s'il est peu courant, sa
-// définition pour enfants. Elles viennent de explications/*.json, fabriqués
-// par outils/explications.py : un fichier par première lettre pour le
-// dictionnaire (mots de 3 à 9 lettres), et un bien plus petit,
-// explications/enfants.json, pour les mots de mots-enfants.txt.
+// présent, avec « ils » ou « elles » ») et, s'il est peu courant ou si c'est
+// un mot d'enfant, sa définition pour enfants. Elles viennent de
+// explications/*.json, fabriqués par outils/explications.py : un fichier par
+// première lettre pour le dictionnaire (mots de 3 à 9 lettres), et un bien
+// plus petit, explications/enfants.json, pour les mots de mots-enfants.txt.
 //
 //   Explications.preload(word)                  // pendant la manche
 //   Explications.show(el, word)                 // un mot du dictionnaire
@@ -61,7 +61,8 @@ window.Explications = (function () {
     const entry = data && data.mots[mot]
     // Un autre mot a pu être demandé pendant le chargement.
     if (!entry || el.dataset.word !== mot) return
-    const [form, what, lemma] = entry
+    // ours : la définition est de nous, pas du Wiktionnaire.
+    const [form, what, lemma, ours] = entry
     const line = document.createElement("p")
     const bold = document.createElement("b")
     bold.textContent = form
@@ -70,9 +71,12 @@ window.Explications = (function () {
     if (lemma) {
       const definition = document.createElement("p")
       definition.className = "definition"
-      const credit = document.createElement("small")
-      credit.textContent = " (d'après le Wiktionnaire)"
-      definition.append(`« ${lemma} » : ${data.definitions[lemma]}.`, credit)
+      definition.append(`« ${lemma} » : ${data.definitions[lemma]}.`)
+      if (!ours) {
+        const credit = document.createElement("small")
+        credit.textContent = " (d'après le Wiktionnaire)"
+        definition.append(credit)
+      }
       el.append(definition)
     }
   }
