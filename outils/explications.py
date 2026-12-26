@@ -7,14 +7,14 @@ de outils/definitions.json (outils/definitions.py). Un fichier par première let
 explications/<lettre>.json, et un pour les mots de mots-enfants.txt, explications/enfants.json :
     {"mots": {"CREUSENT": ["creusent", "le verbe creuser, au présent, …", "creuser"], …},
      "definitions": {"creuser": "…", …}}
-Le troisième champ, quand il y est, est le mot dont la définition suit.
+Le troisième champ, quand il y est, est le mot dont la définition suit. Un mot sans définition dont on ne
+dirait que la nature (« un nom masculin ») n'y est pas : cela n'apprend rien.
 
 Un mot de mots-enfants.txt ou d'anagrammes.txt a toujours une définition. Quand il est trop courant pour
 en avoir une dans definitions.json (courage), ou que le script lui préfère un autre sens que celui d'un
 enfant (peigne, du verbe peindre), elle est écrite à la main dans outils/definitions-enfants.json, qui
 passe avant : {mot: [nature, définition]}, la nature à null si celle du script convient. Le mot est la
-forme montrée (laisse) ou son lemme (aimer, pour aimons). Un quatrième champ, 1, dit alors que la
-définition ne vient pas du Wiktionnaire.
+forme montrée (laisse) ou son lemme (aimer, pour aimons).
 
 Pour tout refaire :
     python3 outils/explications.py
@@ -261,32 +261,33 @@ def main():
     definitions = {lemme: d for lemme, (_, d) in lire_definitions().items() if d and lemme in a_definir}
 
     def expliques(des_mots, maison={}):
-        """Les entrées du fichier. Les définitions écrites à la main (maison) passent avant, celle de la
-        forme (laisse) d'abord, puis celle de son lemme (aimer pour aimons)."""
+        """Les entrées du fichier. La définition écrite à la main (maison) pour la forme (laisse) passe avant
+        celle du lemme (aimer pour aimons)."""
         entrees = {}
         for mot, (forme, texte, lemme) in sorted(des_mots.items()):
             if forme in maison:
-                entrees[mot] = [forme, maison[forme][0] or texte, forme, 1]
-            elif lemme in maison:
-                entrees[mot] = [forme, texte, lemme, 1]
-            else:
-                entrees[mot] = [forme, texte] + ([lemme] if lemme in definitions else [])
+                entrees[mot] = [forme, maison[forme][0] or texte, forme]
+            elif lemme in definitions:
+                entrees[mot] = [forme, texte, lemme]
+            elif "le " in texte:  # « le pluriel de… », « le verbe… » : plus qu'une nature
+                entrees[mot] = [forme, texte]
         return entrees
 
     par_lettre = defaultdict(dict)
-    for mot, explication in expliques(mots).items():
+    for mot, explication in (expliquees := expliques(mots)).items():
         par_lettre[mot[0]][mot] = explication
     (RACINE / "explications").mkdir(exist_ok=True)
     definis = sum(ecrire(lettre, des_mots, definitions) for lettre, des_mots in par_lettre.items())
-    print(f"explications/ : {len(mots)} mots, {definis} avec définition")
+    print(f"explications/ : {len(expliquees)} mots, {definis} avec définition")
     # Sutom, le pendu et l'anagramme ne montrent que des mots d'enfants : un petit fichier leur suffit.
     # L'anagramme explique aussi le mot trouvé à la place du sien.
     maison = lire_definitions(DEFINITIONS_ENFANTS)
     definitions |= {mot: d for mot, (_, d) in maison.items()}
-    enfants = expliques({m: mots[m] for m in anagrammes() if m in mots} | enfants, maison)
-    definis = ecrire("enfants", enfants, definitions)
+    enfants |= {m: mots[m] for m in anagrammes() if m in mots and m not in enfants}
+    expliquees = expliques(enfants, maison)
+    definis = ecrire("enfants", expliquees, definitions)
     print(f"explications/enfants.json : {len(enfants)} mots, {definis} avec définition")
-    if sans := [forme for forme, _, *definie in enfants.values() if not definie]:
+    if sans := [forme for mot, (forme, *_) in enfants.items() if len(expliquees.get(mot, [])) < 3]:
         print(f"Sans définition, à écrire dans {DEFINITIONS_ENFANTS.name} :", ", ".join(sans))
 
 

@@ -99,7 +99,7 @@ sa propre licence :
   [Grammalecte](https://grammalecte.net), MPL 2.0.
 - [`explications/`](explications) : grammaire d'après Grammalecte (MPL 2.0) et
   définitions d'après le [Wiktionnaire](https://fr.wiktionary.org), réécrites
-  pour les enfants (CC BY-SA 4.0).
+  pour les enfants (CC BY-SA 4.0). Le menu de l'accueil les crédite aussi.
 - [`outils/definitions.json`](outils/definitions.json) : ces mêmes définitions
   (CC BY-SA 4.0).
 - Les polices (`*.woff2`) : [SIL Open Font License 1.1](licences/OFL.txt), sauf
