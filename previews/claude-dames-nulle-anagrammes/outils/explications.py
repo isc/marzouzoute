@@ -1,6 +1,6 @@
 """Les explications des jeux de mots (le mot le plus long, Lettris, Sutom, le pendu, l'anagramme) :
 sous un mot montré, ce qu'il est (« le verbe creuser, au présent, avec « ils » ou « elles » ») et,
-pour un mot peu courant, sa définition. Les jeux les affichent avec explications.js.
+pour un mot peu courant ou un mot d'enfant, sa définition. Les jeux les affichent avec explications.js.
 
 La grammaire vient des étiquettes du lexique de Grammalecte (outils/dictionnaire.py), les définitions
 de outils/definitions.json (outils/definitions.py). Un fichier par première lettre,
@@ -8,6 +8,15 @@ explications/<lettre>.json, et un pour les mots de mots-enfants.txt, explication
     {"mots": {"CREUSENT": ["creusent", "le verbe creuser, au présent, …", "creuser"], …},
      "definitions": {"creuser": "…", …}}
 Le troisième champ, quand il y est, est le mot dont la définition suit.
+
+Un mot de mots-enfants.txt ou d'anagrammes.txt a toujours une définition. Quand il est trop courant pour
+en avoir une dans definitions.json (courage), ou que le script lui préfère un autre sens que celui d'un
+enfant (peigne, du verbe peindre), elle est écrite à la main dans outils/definitions-enfants.json, qui
+passe avant : {mot: [nature, définition]}, la nature à null si celle du script convient. Le mot est la
+forme montrée (laisse) ou son lemme (aimer, pour aimons). Un quatrième champ, 1, dit alors que la
+définition ne vient pas du Wiktionnaire.
+
+Pour tout refaire :
     python3 outils/explications.py
 """
 
@@ -21,6 +30,7 @@ from dictionnaire import RACINE, lexique, normalise
 # le mot : pas de définition. En dessous (avoine, babiole, scansion), on la donne.
 COURANT = 10**6.5
 DEFINITIONS = RACINE / "outils" / "definitions.json"
+DEFINITIONS_ENFANTS = RACINE / "outils" / "definitions-enfants.json"
 LICENCE = (
     "Grammaire : lexique de Grammalecte, MPL 2.0. Définitions : d'après le Wiktionnaire "
     "(extraction kaikki.org), CC BY-SA 4.0, réécrites pour les enfants."
@@ -161,7 +171,7 @@ def fusionner(entrees):
 
 
 def analyser():
-    """{MOT: (forme, phrase, lemme à définir ou None)} pour le dictionnaire, de même pour les mots d'enfants,
+    """{MOT: (forme, phrase, lemme)} pour le dictionnaire, de même pour les mots d'enfants,
     et {lemme à définir: sa nature}."""
     entrees = list(fusionner(list(lexique())))
     # Grammalecte répartit les occurrences d'une forme entre ses analyses : « portes » compte 2,8 millions
@@ -200,8 +210,8 @@ def analyser():
         if not retenues:
             return None
         premiere = retenues[0][1]
-        lemme = premiere.lemme if par_lemme[premiere.lemme] < COURANT else None
-        if lemme:
+        lemme = premiere.lemme
+        if par_lemme[lemme] < COURANT:
             a_definir[lemme] = nature_lisible(natures_du_lemme[lemme])
         return forme, ", ou ".join(t for t, _ in retenues), lemme
 
@@ -220,8 +230,8 @@ def analyser():
     return mots, enfants, a_definir
 
 
-def lire_definitions():
-    return json.loads(DEFINITIONS.read_text(encoding="utf-8")) if DEFINITIONS.exists() else {}
+def lire_definitions(chemin=DEFINITIONS):
+    return json.loads(chemin.read_text(encoding="utf-8")) if chemin.exists() else {}
 
 
 def mots_enfants():
@@ -246,15 +256,22 @@ def ecrire(nom, des_mots, definitions):
 
 
 def main():
-    mots, enfants, _ = analyser()
-    # Sans leur nature, et sans les mots vides ou écartés.
-    definitions = {lemme: d for lemme, (_, d) in lire_definitions().items() if d}
+    mots, enfants, a_definir = analyser()
+    # Sans leur nature, et sans les mots courants, vides ou écartés.
+    definitions = {lemme: d for lemme, (_, d) in lire_definitions().items() if d and lemme in a_definir}
 
-    def expliques(des_mots):
-        return {
-            mot: [forme, texte] + ([lemme] if lemme in definitions else [])
-            for mot, (forme, texte, lemme) in sorted(des_mots.items())
-        }
+    def expliques(des_mots, maison={}):
+        """Les entrées du fichier. Les définitions écrites à la main (maison) passent avant, celle de la
+        forme (laisse) d'abord, puis celle de son lemme (aimer pour aimons)."""
+        entrees = {}
+        for mot, (forme, texte, lemme) in sorted(des_mots.items()):
+            if forme in maison:
+                entrees[mot] = [forme, maison[forme][0] or texte, forme, 1]
+            elif lemme in maison:
+                entrees[mot] = [forme, texte, lemme, 1]
+            else:
+                entrees[mot] = [forme, texte] + ([lemme] if lemme in definitions else [])
+        return entrees
 
     par_lettre = defaultdict(dict)
     for mot, explication in expliques(mots).items():
@@ -264,8 +281,13 @@ def main():
     print(f"explications/ : {len(mots)} mots, {definis} avec définition")
     # Sutom, le pendu et l'anagramme ne montrent que des mots d'enfants : un petit fichier leur suffit.
     # L'anagramme explique aussi le mot trouvé à la place du sien.
-    enfants = expliques({m: mots[m] for m in anagrammes() if m in mots} | enfants)
-    print(f"explications/enfants.json : {len(enfants)} mots, {ecrire('enfants', enfants, definitions)} avec définition")
+    maison = lire_definitions(DEFINITIONS_ENFANTS)
+    definitions |= {mot: d for mot, (_, d) in maison.items()}
+    enfants = expliques({m: mots[m] for m in anagrammes() if m in mots} | enfants, maison)
+    definis = ecrire("enfants", enfants, definitions)
+    print(f"explications/enfants.json : {len(enfants)} mots, {definis} avec définition")
+    if sans := [forme for forme, _, *definie in enfants.values() if not definie]:
+        print(f"Sans définition, à écrire dans {DEFINITIONS_ENFANTS.name} :", ", ".join(sans))
 
 
 if __name__ == "__main__":

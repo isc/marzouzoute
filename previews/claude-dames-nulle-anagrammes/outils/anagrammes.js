@@ -13,6 +13,10 @@ require("../gros-mots.js")
 
 const lire = (nom) => fs.readFileSync(path.join(RACINE, nom), "utf8").split("\n")
 
+// Pas des gros mots, mais déplacés en lettres d'or dans un jeu d'enfants : « violé » pour
+// « voile », « négrier » pour « grenier ». Le jeu les refuse.
+const DEPLACES = new Set(["CAFRE", "CASTRIONS", "CHIMEES", "LOUFE", "NEGRIER", "PICOLE", "VIOLE"])
+
 // Comme normalize() dans anagramme.html.
 const normalise = (mot) => mot.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase()
 const lettres = (mot) => [...mot].sort().join("")
@@ -34,8 +38,8 @@ for (const ligne of lire("dictionnaire.txt")) {
   const mot = normalise(ligne)
   const freres = parLettres.get(lettres(mot))
   // Utile seulement s'il diffère d'un des mots du jeu qui ont ces lettres.
-  if (freres && (freres.size > 1 || !freres.has(mot)) && !window.SWEAR_WORD.test(mot))
-    trouves.add(mot)
+  const autre = freres && (freres.size > 1 || !freres.has(mot))
+  if (autre && !window.SWEAR_WORD.test(mot) && !DEPLACES.has(mot)) trouves.add(mot)
 }
 
 const entete = [
