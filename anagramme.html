@@ -748,7 +748,8 @@
               L'ampoule pose une bonne lettre, mais ta série repart de zéro.
             </li>
             <li style="--c: #7457ea">
-              Le bouton « Mélanger » fait tourbillonner les lettres.
+              Le bouton « Mélanger » fait tourbillonner les lettres. Si ton mot
+              est complet mais faux, il les reprend toutes.
             </li>
             <li style="--c: #d6409a">
               Trouve le mot : il s'illumine, et ta série grimpe !
@@ -808,6 +809,7 @@
     <script>
       const SCORES_KEY = "anagramme-scores"
       const SOUND_KEY = "anagramme-son"
+      const DRAWN_KEY = "anagramme-mots-tires"
       const DEFAULT_LEVEL_SCORES = {
         wins: 0,
         hintsUsed: 0,
@@ -902,10 +904,9 @@
           for (const line of (await res.text()).split("\n"))
             if (line && !line.startsWith("#")) anagrams.add(line)
         } catch (err) {
-          // hors ligne : tant pis
+          // hors ligne : on réessaiera au mot suivant
         }
       }
-      loadAnagrams()
 
       async function loadWords() {
         if (words) return words
@@ -935,7 +936,31 @@
         const [min, max] = LEVEL_RANGES[currentLevel]
         const pool = words.filter((w) => w.length >= min && w.length <= max)
         const source = pool.length > 0 ? pool : words
-        return source[Math.floor(Math.random() * source.length)]
+        // Un mot tiré ne revient qu'une fois tous ceux du niveau passés, même
+        // d'un jour à l'autre. On repart alors sans la moitié la plus récente.
+        const drawnWords = loadDrawnWords()
+        let drawn = (drawnWords[currentLevel] || []).filter((w) =>
+          source.includes(w),
+        )
+        if (drawn.length >= source.length)
+          drawn = drawn.slice(Math.ceil(drawn.length / 2))
+        const fresh = source.filter((w) => !drawn.includes(w))
+        const word = fresh[Math.floor(Math.random() * fresh.length)]
+        drawnWords[currentLevel] = [...drawn, word]
+        try {
+          localStorage.setItem(DRAWN_KEY, JSON.stringify(drawnWords))
+        } catch (e) {
+          // navigation privée : le tirage reste au hasard
+        }
+        return word
+      }
+
+      function loadDrawnWords() {
+        try {
+          return JSON.parse(localStorage.getItem(DRAWN_KEY)) || {}
+        } catch (e) {
+          return {}
+        }
       }
 
       function shuffleArray(arr) {
@@ -1459,6 +1484,7 @@
       async function initGame() {
         // Nouveau mot : rien n'est encore joué, on ne garde pas la sortie.
         if (window.ExitGuard) ExitGuard.setActive(false)
+        if (!anagrams.size) loadAnagrams()
         await loadWords()
         round++
         const now = performance.now()
@@ -1660,6 +1686,16 @@
 
       function shuffleSource() {
         if (gameOver) return
+        // Un mot complet et faux : toutes ses lettres repartent d'abord dans le
+        // tourbillon, sauf celles de l'indice, qui sont à leur place.
+        if (!slots.includes(null))
+          move(() => {
+            slots.forEach((id, i) => {
+              if (hintedSlots.has(i)) return
+              slots[i] = null
+              tiles[id].used = false
+            })
+          })
         // Seul l'ordre sur le cercle change ; tiles[] reste indexé par id.
         const unusedIds = displayOrder.filter((id) => !tiles[id].used)
         if (unusedIds.length <= 1) return
