@@ -148,6 +148,11 @@ ou modifies un jeu, pour que tout reste cohérent et fonctionne en production
   à la main. Un jeu qui montre de lui-même un mot tiré du dictionnaire
   écarte les gros mots : `SWEAR_WORD`, dans `gros-mots.js` ; le joueur, lui,
   peut taper n'importe quel mot qui existe.
+- **Tirage d'un mot** : `<script src="tirage.js"></script>` et
+  `drawWord("sutom", mots)` (un troisième argument pour le niveau, s'il y en
+  a) tirent un mot qui ne revient qu'une fois tous les autres passés, même
+  d'un jour à l'autre. Pas de `Math.random()` sur une liste de mots : les
+  mêmes revenaient à deux jours d'intervalle.
 - **Anagrammes** : `anagrammes.txt`, les vrais mots faits des mêmes lettres
   qu'un mot d'Anagramme, sans les gros mots ni quelques mots déplacés
   (`DEPLACES`). Fabriqué par `outils/anagrammes.js`, à relancer (puis

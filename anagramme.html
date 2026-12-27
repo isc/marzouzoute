@@ -806,10 +806,10 @@
 
     <script src="voix.js"></script>
     <script src="explications.js"></script>
+    <script src="tirage.js"></script>
     <script>
       const SCORES_KEY = "anagramme-scores"
       const SOUND_KEY = "anagramme-son"
-      const DRAWN_KEY = "anagramme-mots-tires"
       const DEFAULT_LEVEL_SCORES = {
         wins: 0,
         hintsUsed: 0,
@@ -936,31 +936,7 @@
         const [min, max] = LEVEL_RANGES[currentLevel]
         const pool = words.filter((w) => w.length >= min && w.length <= max)
         const source = pool.length > 0 ? pool : words
-        // Un mot tiré ne revient qu'une fois tous ceux du niveau passés, même
-        // d'un jour à l'autre. On repart alors sans la moitié la plus récente.
-        const drawnWords = loadDrawnWords()
-        let drawn = (drawnWords[currentLevel] || []).filter((w) =>
-          source.includes(w),
-        )
-        if (drawn.length >= source.length)
-          drawn = drawn.slice(Math.ceil(drawn.length / 2))
-        const fresh = source.filter((w) => !drawn.includes(w))
-        const word = fresh[Math.floor(Math.random() * fresh.length)]
-        drawnWords[currentLevel] = [...drawn, word]
-        try {
-          localStorage.setItem(DRAWN_KEY, JSON.stringify(drawnWords))
-        } catch (e) {
-          // navigation privée : le tirage reste au hasard
-        }
-        return word
-      }
-
-      function loadDrawnWords() {
-        try {
-          return JSON.parse(localStorage.getItem(DRAWN_KEY)) || {}
-        } catch (e) {
-          return {}
-        }
+        return drawWord("anagramme", source, currentLevel)
       }
 
       function shuffleArray(arr) {
