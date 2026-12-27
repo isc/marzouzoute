@@ -550,6 +550,7 @@
     </div>
 
     <script src="explications.js"></script>
+    <script src="tirage.js"></script>
     <script src="confetti.js"></script>
     <script>
         const MAX_ERRORS = 6;
@@ -697,10 +698,6 @@
             return words;
         }
 
-        function pickWord() {
-            return words[Math.floor(Math.random() * words.length)];
-        }
-
         // Le clavier n'est construit qu'une fois : une lettre jouée est juste
         // marquée, sans rien reconstruire (ni couper les animations en cours).
         function buildKeyboard() {
@@ -720,7 +717,7 @@
             // Nouveau mot : rien n'est encore joué, on ne garde pas la sortie.
             if (window.ExitGuard) ExitGuard.setActive(false);
             await loadWords();
-            secretWord = pickWord();
+            secretWord = drawWord('pendu', words);
             normalizedWord = normalize(secretWord);
             guessedLetters = new Set();
             errors = 0;

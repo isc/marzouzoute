@@ -839,6 +839,7 @@
     <script src="exit-guard.js"></script>
     <script src="voix.js"></script>
     <script src="explications.js"></script>
+    <script src="tirage.js"></script>
   </head>
   <body>
     <div class="sky" id="sky" aria-hidden="true"></div>
@@ -1219,14 +1220,10 @@
         candidateWords = candidates
       }
 
-      function pickSecret() {
-        return candidateWords[Math.floor(Math.random() * candidateWords.length)]
-      }
-
       function initGame() {
         timers.forEach(clearTimeout)
         timers = []
-        secretWord = pickSecret()
+        secretWord = drawWord("sutom", candidateWords)
         wordLength = secretWord.length
         currentRow = 0
         lockedPositions = new Set([0])
