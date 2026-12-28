@@ -41,10 +41,11 @@ Les contenus sont fabriqués par les scripts d'[`outils/`](outils) :
 
 - [`manifest.json`](manifest.json) : les métadonnées d'installation.
 - [`service-worker.js`](service-worker.js) : le cache hors-ligne. La coquille de
-  l'appli est précachée à l'installation, les pages passent d'abord par le réseau
-  (_network-first_), et les autres ressources sont servies depuis le cache puis
-  rafraîchies (_stale-while-revalidate_). `CACHE_VERSION` ne s'incrémente que pour
-  forcer une purge immédiate après avoir modifié un asset précaché.
+  l'appli est précachée à l'installation ; les pages, les scripts et les données
+  passent d'abord par le réseau (_network-first_), et les autres ressources
+  (images, polices, sons) sont servies depuis le cache puis rafraîchies
+  (_stale-while-revalidate_). `CACHE_VERSION` ne s'incrémente que pour forcer une
+  purge immédiate après avoir modifié un asset précaché.
 
 ### Déploiement
 
