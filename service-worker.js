@@ -2,20 +2,24 @@
 //
 // Stratégie volontairement simple, sans étape de build :
 //   - on précache la coquille de l'app (index + assets partagés) à l'install ;
-//   - en navigation (pages HTML), on tente le réseau puis on retombe sur le
-//     cache pour rester utilisable hors-ligne. Le réseau est interrogé à
-//     chaque fois, sans passer par le cache HTTP du navigateur : GitHub Pages
-//     y garde les pages 10 minutes, ce qui montrait l'ancienne version d'un
-//     jeu juste après un déploiement. Une page inchangée ne coûte qu'un
-//     « 304 Not Modified » ;
-//   - pour les autres ressources même-origine, on sert le cache en priorité et
-//     on rafraîchit en arrière-plan (stale-while-revalidate).
+//   - pour les pages, les scripts et les données (.js, .json, .txt), on tente
+//     le réseau puis on retombe sur le cache pour rester utilisable
+//     hors-ligne. Le réseau est interrogé à chaque fois, sans passer par le
+//     cache HTTP du navigateur : GitHub Pages y garde les fichiers 10 minutes,
+//     ce qui montrait l'ancienne version d'un jeu juste après un déploiement.
+//     Un fichier inchangé ne coûte qu'un « 304 Not Modified ». Les données
+//     suivent la même règle que les pages : servies du cache, elles laissaient
+//     à Anagramme ses anciennes définitions (décembre 2026) ;
+//   - pour les autres ressources même-origine (images, polices, sons), on sert
+//     le cache en priorité et on rafraîchit en arrière-plan
+//     (stale-while-revalidate).
 //
 // Numéro de version du cache. Pas besoin de le changer à chaque déploiement :
-// les pages HTML sont servies réseau-d'abord et les autres assets en
-// stale-while-revalidate, donc tout se met à jour seul (au pire au rechargement
-// suivant). Incrémente-le seulement pour forcer une purge immédiate — correctif
-// critique, ou fichiers supprimés/renommés à évacuer du cache.
+// pages, scripts et données sont servis réseau-d'abord et les autres assets en
+// stale-while-revalidate, donc tout se met à jour seul (une image, un ou deux
+// rechargements plus tard). Incrémente-le seulement pour forcer une purge
+// immédiate — correctif critique, ou fichiers supprimés/renommés à évacuer du
+// cache.
 const CACHE_VERSION = "v2"
 const CACHE_NAME = `marzouzoute-${CACHE_VERSION}`
 
@@ -64,6 +68,22 @@ self.addEventListener("activate", (event) => {
   )
 })
 
+// Le réseau, en gardant la réponse pour le hors-ligne. waitUntil : sans lui,
+// le navigateur peut arrêter le service worker avant que la copie soit rangée.
+async function fromNetwork(event, options) {
+  const response = await fetch(event.request, options)
+  // Une page d'erreur ne remplace pas la bonne version gardée.
+  if (response.ok) {
+    const copy = response.clone()
+    event.waitUntil(
+      caches
+        .open(CACHE_NAME)
+        .then((cache) => cache.put(event.request, copy)),
+    )
+  }
+  return response
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event
 
@@ -72,41 +92,25 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
 
-  // Navigation (pages HTML) : réseau d'abord (revalidé, cf. en-tête), cache en
-  // secours hors-ligne.
-  if (request.mode === "navigate") {
+  // Pages, scripts et données : réseau d'abord (revalidé, cf. en-tête), cache
+  // en secours hors-ligne.
+  const isPage = request.mode === "navigate"
+  if (isPage || /\.(js|json|txt)$/.test(url.pathname)) {
     event.respondWith(
-      fetch(request, { cache: "no-cache" })
-        .then((response) => {
-          // Une page d'erreur ne remplace pas la bonne version gardée.
-          if (response.ok) {
-            const copy = response.clone()
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
-          }
-          return response
-        })
-        .catch(() =>
-          caches
-            .match(request)
-            .then((cached) => cached || caches.match("./index.html")),
-        ),
+      fromNetwork(event, { cache: "no-cache" }).catch(
+        async () =>
+          (await caches.match(request)) ||
+          (isPage && (await caches.match("./index.html"))) ||
+          Response.error(),
+      ),
     )
     return
   }
 
-  // Autres ressources : stale-while-revalidate.
+  // Images, polices, sons : stale-while-revalidate.
+  const network = fromNetwork(event)
+  event.waitUntil(network.catch(() => {}))
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request)
-        .then((response) => {
-          if (response && response.ok) {
-            const copy = response.clone()
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy))
-          }
-          return response
-        })
-        .catch(() => cached)
-      return cached || network
-    }),
+    caches.match(request).then((cached) => cached || network),
   )
 })
