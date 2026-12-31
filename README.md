@@ -61,36 +61,6 @@ Le site est publié sur GitHub Pages, depuis la branche `gh-pages` (dossier
 Tous les chemins de l'appli sont relatifs : elle n'a besoin d'aucune réécriture
 pour être servie sous un sous-dossier.
 
-## Ajouter un jeu sans écrire de code
-
-Un collaborateur ou une collaboratrice du dépôt peut faire ajouter un jeu par
-Claude :
-
-1. Ouvrir une **issue** avec le modèle _« 🎮 Nouveau jeu »_, qui décrit le jeu.
-2. `claude-issue-to-pr.yml` déclenche Claude, qui écrit le jeu en suivant
-   [`CLAUDE.md`](CLAUDE.md), ouvre une **PR** et poste son lien dans l'issue.
-3. La **preview** de la PR se déploie : on y teste le jeu pour de vrai.
-4. Pour demander des changements, commenter **`@claude …`** sur la PR : `claude.yml`
-   relance Claude, et la preview se met à jour.
-5. Le mainteneur relit et fusionne.
-
-Une issue ou un `@claude` d'une personne extérieure au dépôt est ignoré : les
-workflows ne se déclenchent que pour `OWNER`, `COLLABORATOR` et `MEMBER`.
-
-### Mise en place (une fois)
-
-1. **Installer l'[app GitHub Claude](https://github.com/apps/claude)** sur le
-   dépôt (permissions Contents, Issues et Pull requests). Le `GITHUB_TOKEN` par
-   défaut ne suffit pas : les PR qu'il crée ne déclenchent ni les previews ni la CI.
-   La commande `/install-github-app` de Claude Code installe l'app et le secret
-   d'un coup.
-2. **Ajouter le secret** `CLAUDE_CODE_OAUTH_TOKEN`, avec la valeur que donne
-   `claude setup-token` (abonnement Claude Pro ou Max).
-3. **Inviter les contributeurs** comme collaborateurs, avec l'accès _write_.
-
-Chaque exécution consomme des minutes GitHub Actions et le quota de l'abonnement
-Claude, sans facturation à l'API. `--max-turns` borne les boucles.
-
 ## Licence
 
 Le dépôt est sous licence [MIT](LICENSE), sauf ce qui vient d'ailleurs et garde
