@@ -307,6 +307,9 @@ vraiment réglé.
 - Push sur `main` → publication sur GitHub Pages. **Une PR n'est pas
   obligatoire** (Ivan, le 2027-01-01) : un changement fini et vérifié se pousse
   directement sur `main`.
+- La racine de `gh-pages` est la copie exacte de `main`
+  (`.github/scripts/publier.sh`, `--a-blanc` pour voir sans publier) : un
+  fichier retiré de `main` quitte le site, seul `previews/` est gardé.
 - Chaque PR → preview isolée déployée automatiquement, avec lien posté en
   commentaire : utile pour faire essayer un nouveau jeu avant merge.
 - **Tout workflow qui écrit sur `gh-pages` rejoint le groupe de concurrence
