@@ -100,7 +100,20 @@ ou modifies un jeu, pour que tout reste cohérent et fonctionne en production
   calcule sur la place qu'a prise le conteneur (`clientHeight` en JS, comme
   tetris), ou sur `--vh`, le `clientHeight` de `html` posé par un petit
   script dans le `<head>`, avant le premier affichage (2048, sudoku,
-  lettris).
+  lettris). À une rotation, « resize » arrive parfois avant la nouvelle mise
+  en page : Sutom observe plutôt, par un `ResizeObserver`, un élément en
+  `position: fixed; inset: 0`.
+
+- **Centrage** : pas de `display: grid; place-items: center` sur un conteneur
+  dont la hauteur vient d'ailleurs (`flex: 1`, `aspect-ratio`). L'iPad de la
+  famille y place mal le contenu : chiffres en haut des cases (sudoku), ronds
+  hors des leurs (les amis de 10). Préférer `margin: auto` dans une colonne
+  flex, ou `inset` en % dans une case carrée.
+- **Colonne qui remplit l'écran** : ses enfants prennent `flex: none`. Sans
+  place, la page défile au lieu de les empiler. Dans Sutom, sur l'iPad, le
+  plateau passait à moitié sur le clavier (janvier 2027) ; non reproduit dans
+  un WebKit récent, sans doute un conteneur `flex: 1` plus court que son
+  contenu.
 
 - **Langue** : toute l'interface est en **français**.
 - **Couleurs** : accent principal `#4a90e2` (bleu), fond de page `#f0f2f5`.
@@ -148,14 +161,27 @@ ou modifies un jeu, pour que tout reste cohérent et fonctionne en production
   à la main. Un jeu qui montre de lui-même un mot tiré du dictionnaire
   écarte les gros mots : `SWEAR_WORD`, dans `gros-mots.js` ; le joueur, lui,
   peut taper n'importe quel mot qui existe.
+- **Tirage d'un mot** : `<script src="tirage.js"></script>` et
+  `drawWord("sutom", mots)` (un troisième argument pour le niveau, s'il y en
+  a) tirent un mot qui ne revient qu'une fois tous les autres passés, même
+  d'un jour à l'autre. Pas de `Math.random()` sur une liste de mots : les
+  mêmes revenaient à deux jours d'intervalle.
+- **Anagrammes** : `anagrammes.txt`, les vrais mots faits des mêmes lettres
+  qu'un mot d'Anagramme, sans les gros mots ni quelques mots déplacés
+  (`DEPLACES`). Fabriqué par `outils/anagrammes.js`, à relancer (puis
+  `outils/explications.py`) quand `mots-enfants.txt`, `dictionnaire.txt` ou
+  `gros-mots.js` change.
 - **Explications de mots** : `explications/<lettre>.json` dit, pour chaque mot
   de 3 à 9 lettres, sa forme accentuée, ce qu'il est (« le verbe creuser, au
   présent, avec « ils » ou « elles » ») et la définition pour enfants des
   mots peu courants ; `explications/enfants.json`, bien plus petit, en fait
-  autant pour les mots de `mots-enfants.txt`. Fabriqué par
-  `outils/explications.py`, d'après Grammalecte et `outils/definitions.json`
-  (définitions du Wiktionnaire réécrites par Claude, `outils/definitions.py`) :
-  jamais à la main. Un jeu les affiche avec
+  autant pour les mots de `mots-enfants.txt` et d'`anagrammes.txt`, qui ont
+  tous une définition. Un mot sans définition dont on ne dirait que « un nom
+  masculin » n'y est pas. Fabriqué par `outils/explications.py`, d'après
+  Grammalecte et `outils/definitions.json` (définitions du Wiktionnaire
+  réécrites par Claude, `outils/definitions.py`) : jamais à la main. Un mot d'enfant que
+  le script annonce « sans définition » s'ajoute, lui, à la main dans
+  `outils/definitions-enfants.json`. Un jeu les affiche avec
   `<script src="explications.js"></script>` et
   `Explications.show(el, mot)` (`{ kid: true }` pour un mot d'enfant) ; il
   habille lui-même les paragraphes qu'elle met dans `el`. Un jeu qui
@@ -221,7 +247,7 @@ iMessage…).
 
 Le menu de l'accueil (le bouton rond en haut à droite) ouvre « Quoi de
 neuf ? ». Une pastille turquoise signale ce que le joueur n'a pas encore vu.
-**Toute PR qu'un joueur remarque** (nouveau jeu, nouvelle tenue, nouveau mode,
+**Tout changement qu'un joueur remarque** (nouveau jeu, nouvelle tenue, nouveau mode,
 souci réparé) ajoute une entrée **en tête** du bloc
 `<script type="application/json" id="nouveautes-data">` de `index.html` :
 
@@ -238,8 +264,8 @@ souci réparé) ajoute une entrée **en tête** du bloc
 - `texte` : une ou deux phrases pour un enfant ou un parent, en tutoyant. On
   dit ce qui change pour le joueur, pas comment c'est fait. Les espaces
   insécables devant « ! ? : » se posent tout seuls.
-- La date est celle du jour où l'on écrit l'entrée. Une même PR peut avoir
-  plusieurs entrées, une par jeu.
+- La date est celle du jour où l'on écrit l'entrée. Un même changement peut
+  avoir plusieurs entrées, une par jeu.
 - On n'efface pas d'anciennes entrées : la pastille compte les entrées déjà
   vues, et celles d'au-dessus sont nouvelles.
 
@@ -278,12 +304,14 @@ vraiment réglé.
 
 ## Déploiement (pour info)
 
-- Push sur `main` → publication sur GitHub Pages. La racine de `gh-pages` est la
-  copie exacte de `main` (`.github/scripts/publier.sh`, `--a-blanc` pour voir
-  sans publier) : un fichier retiré de `main` quitte le site, seul `previews/`
-  est gardé.
+- Push sur `main` → publication sur GitHub Pages. **Une PR n'est pas
+  obligatoire** (Ivan, le 2027-01-01) : un changement fini et vérifié se pousse
+  directement sur `main`.
+- La racine de `gh-pages` est la copie exacte de `main`
+  (`.github/scripts/publier.sh`, `--a-blanc` pour voir sans publier) : un
+  fichier retiré de `main` quitte le site, seul `previews/` est gardé.
 - Chaque PR → preview isolée déployée automatiquement, avec lien posté en
-  commentaire. C'est cette preview qui sert à tester un nouveau jeu avant merge.
+  commentaire : utile pour faire essayer un nouveau jeu avant merge.
 - **Tout workflow qui écrit sur `gh-pages` rejoint le groupe de concurrence
   `gh-pages` avec `queue: max`** (donc `cancel-in-progress: false`). Sans la
   file, GitHub ne garde qu'un run en attente par groupe et annule l'autre en

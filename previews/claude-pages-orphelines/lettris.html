@@ -1048,10 +1048,6 @@
         color: var(--muted);
       }
 
-      .explain small {
-        font-size: 12px;
-      }
-
       #end .found:empty {
         display: none;
       }
@@ -1380,7 +1376,7 @@
       let timeLeft = GAME_DURATION
       let timerInterval = null
       let gameOver = true
-      let dragging = false
+      let lead = null // le doigt qui mène : { pointerId, x, y, from, again, traced }
       let tiles = [] // les cases, dans l'ordre de la grille
       let centers = [] // centre de chaque case, en px dans la grille
       let gridBox = null // position de la grille, relevée au début du geste
@@ -1863,6 +1859,7 @@
 
       function clearPath() {
         path = []
+        lead = null // un doigt encore posé ne mène plus
         updatePathDisplay()
       }
 
@@ -1978,8 +1975,7 @@
         const traced = path
         holdBanner(currentWord(), cls)
         ghostBeam(traced, cls)
-        path = []
-        updatePathDisplay()
+        clearPath()
         return traced
       }
 
@@ -2158,7 +2154,6 @@
         clearInterval(timerInterval)
         timerInterval = null
         if (window.ExitGuard) ExitGuard.setActive(false)
-        dragging = false
         clearPath()
 
         const scores = getScores()
@@ -2302,90 +2297,89 @@
         return { r: Math.floor(best / GRID_SIZE), c: best % GRID_SIZE }
       }
 
-      let lastPointerX = 0
-      let lastPointerY = 0
-
+      // Le dernier doigt posé mène, et les autres ne bloquent rien : la main qui
+      // tient l'appareil a souvent un pouce sur l'écran. Son geste est un appui,
+      // jusqu'à ce qu'il gagne une autre case : c'est alors un glissé, qui écrit
+      // son propre mot, même s'il restait des lettres choisies.
       function onPointerDown(e) {
         if (gameOver) return
-        const point = e.touches ? e.touches[0] : e
-        gridBox = $("grid").getBoundingClientRect()
-        const cell = tileFromPoint(point.clientX, point.clientY, false)
+        // Un glissé en cours garde la main. isPrimary : aucun autre doigt sur
+        // l'écran, le glissé est donc fini.
+        if (lead?.traced && !e.isPrimary) return
+        gridBox = gridEl.getBoundingClientRect()
+        const cell = tileFromPoint(e.clientX, e.clientY, false)
         if (!cell) return
         const last = path.at(-1)
-        // Toucher à nouveau la dernière case valide le mot
-        if (last && last.r === cell.r && last.c === cell.c) {
-          submitWord()
-          e.preventDefault()
-          return
-        }
-        // En touchant case par case : on prolonge si c'est une voisine,
-        // sinon on recommence depuis cette case.
-        if (!dragging && last && !pathContains(cell.r, cell.c)) {
-          if (isAdjacent(last, cell)) {
-            tryAddCell(cell.r, cell.c)
-            e.preventDefault()
-            return
-          }
+        const again = last?.r === cell.r && last?.c === cell.c
+        // En touchant case par case : une voisine prolonge le mot, revenir
+        // d'une case retire la lettre. Ailleurs, on recommence depuis cette case.
+        if (last && !pathContains(cell.r, cell.c) && !isAdjacent(last, cell))
           clearPath()
-        } else if (!dragging && last) {
-          // Revenir d'une case retire la lettre, sans valider ce qui reste.
-          tryAddCell(cell.r, cell.c)
-          e.preventDefault()
-          return
+        lead = {
+          pointerId: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          from: cell,
+          again,
+          traced: false,
         }
-        dragging = true
-        lastPointerX = point.clientX
-        lastPointerY = point.clientY
-        tryAddCell(cell.r, cell.c)
-        e.preventDefault()
+        if (!again) tryAddCell(cell.r, cell.c)
       }
 
       function onPointerMove(e) {
-        if (!dragging || gameOver) return
-        const point = e.touches ? e.touches[0] : e
-        const x = point.clientX
-        const y = point.clientY
+        if (e.pointerId !== lead?.pointerId) return
         // On échantillonne entre deux positions pour qu'un geste rapide ne
         // saute pas de case.
-        const dx = x - lastPointerX
-        const dy = y - lastPointerY
+        const dx = e.clientX - lead.x
+        const dy = e.clientY - lead.y
         const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8))
         for (let i = 1; i <= steps; i++) {
           const cell = tileFromPoint(
-            lastPointerX + dx * (i / steps),
-            lastPointerY + dy * (i / steps),
+            lead.x + dx * (i / steps),
+            lead.y + dy * (i / steps),
             true,
           )
-          if (cell) tryAddCell(cell.r, cell.c)
+          if (!cell) continue
+          if (!lead.traced) {
+            if (!isAdjacent(lead.from, cell)) continue
+            lead.traced = true
+            path = [lead.from]
+          }
+          tryAddCell(cell.r, cell.c)
         }
-        lastPointerX = x
-        lastPointerY = y
-        e.preventDefault()
+        lead.x = e.clientX
+        lead.y = e.clientY
       }
 
-      // Un vrai glissé (au moins 3 cases) se valide en levant le doigt ;
-      // sinon on reste en mode « case par case ».
-      function onPointerUp() {
-        if (!dragging) return
-        dragging = false
-        if (path.length >= 3) submitWord()
+      // Lever le doigt valide un glissé d'au moins 3 cases, ou un nouvel appui
+      // sur la dernière case ; sinon on reste en mode « case par case ».
+      function onPointerUp(e) {
+        if (e.pointerId !== lead?.pointerId) return
+        const { traced, again } = lead
+        lead = null
+        if (traced ? path.length >= 3 : again) submitWord()
       }
 
       const gridEl = $("grid")
-      gridEl.addEventListener("mousedown", onPointerDown)
-      document.addEventListener("mousemove", onPointerMove)
-      document.addEventListener("mouseup", onPointerUp)
-      gridEl.addEventListener("touchstart", onPointerDown, { passive: false })
-      gridEl.addEventListener("touchmove", onPointerMove, { passive: false })
-      gridEl.addEventListener("touchend", onPointerUp)
-      gridEl.addEventListener("touchcancel", onPointerUp)
+      gridEl.addEventListener("pointerdown", onPointerDown)
+      document.addEventListener("pointermove", onPointerMove)
+      document.addEventListener("pointerup", onPointerUp)
+      document.addEventListener("pointercancel", onPointerUp)
       gridEl.addEventListener("selectstart", (e) => e.preventDefault())
 
-      $("validateBtn").onclick = submitWord
-      $("clearBtn").onclick = () => {
-        if (path.length) Sound.play("undo")
-        clearPath()
+      // Dès l'appui : le navigateur n'envoie pas de clic tant qu'un autre
+      // doigt touche l'écran. Le clic reste pour le clavier ; après un appui,
+      // il ne trouve plus de mot et ne fait rien.
+      function onPress(btn, action) {
+        btn.onpointerdown = btn.onclick = (e) => {
+          if (e.button === 0 && !btn.disabled) action()
+        }
       }
+      onPress($("validateBtn"), submitWord)
+      onPress($("clearBtn"), () => {
+        Sound.play("undo")
+        clearPath()
+      })
       $("startBtn").onclick = $("againBtn").onclick = () => {
         if (Sound.on) Sound.play("good", 3)
         initGame()

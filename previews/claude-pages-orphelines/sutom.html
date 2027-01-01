@@ -42,7 +42,26 @@
         --absent: #19173f;
         --absent-ink: #514f8a;
         --gap: 5px;
-        --dock: 180px;
+        --col: 480px;
+        --cell-max: 60px;
+        --key-w: 42px;
+        --key-h: 54px;
+        --dock: calc(3 * var(--key-h) + 18px);
+      }
+
+      /* Sur tablette, tout grandit. */
+      @media (min-width: 700px) {
+        :root {
+          --col: 640px;
+          --cell-max: 84px;
+          --key-w: 58px;
+        }
+      }
+
+      @media (min-width: 700px) and (min-height: 900px) {
+        :root {
+          --key-h: 68px;
+        }
       }
 
       [hidden] {
@@ -157,7 +176,7 @@
         position: relative;
         flex: 1;
         width: 100%;
-        max-width: 480px;
+        max-width: var(--col);
         margin: 0 auto;
         padding: max(10px, env(safe-area-inset-top)) 12px
           max(12px, env(safe-area-inset-bottom));
@@ -167,11 +186,10 @@
         gap: 10px;
       }
 
-      /* Le plateau occupe le milieu, le clavier reste en bas, sous le pouce. */
-      .stage {
-        flex: 1;
-        display: grid;
-        place-items: center;
+      /* Rien ne rétrécit : sans place, la page défile, et le plateau ne passe
+         jamais sur le clavier. */
+      .app > * {
+        flex: none;
       }
 
       .topbar {
@@ -306,10 +324,14 @@
         --n: 7;
         --cell: min(
           calc(
-            (min(100vw, 480px) - 46px - (var(--n) - 1) * var(--gap)) / var(--n)
+            (min(100vw, var(--col)) - 46px - (var(--n) - 1) * var(--gap)) /
+              var(--n)
           ),
-          calc((var(--vh) - 360px - 5 * var(--gap)) / 6),
-          60px
+          max(
+            30px,
+            calc((var(--vh) - 180px - var(--dock) - 5 * var(--gap)) / 6)
+          ),
+          var(--cell-max)
         );
         position: relative;
         padding: 8px;
@@ -317,7 +339,8 @@
         box-shadow:
           0 0 0 3px var(--tile-hi),
           6px 6px 0 3px #07061a;
-        margin: 3px 0 6px;
+        /* Le plateau au milieu, le clavier en bas, sous le pouce. */
+        margin: auto;
       }
 
       .grid {
@@ -583,12 +606,13 @@
       /* ===== Le clavier, ou la fin de partie à sa place ===== */
       .dock {
         min-height: var(--dock);
-        display: grid;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
       }
 
       .keyboard {
         display: grid;
-        align-content: center;
         gap: 6px;
       }
 
@@ -603,15 +627,21 @@
         --px: 3px;
         flex: 1 1 0;
         min-width: 0;
-        max-width: 42px;
-        height: 54px;
+        max-width: var(--key-w);
+        height: var(--key-h);
         display: grid;
         place-items: center;
       }
 
       .key.wide {
         flex: 1.6 1 0;
-        max-width: 68px;
+        max-width: calc(1.6 * var(--key-w));
+      }
+
+      .key.hint {
+        --bg: var(--blue);
+        --hi: var(--blue-hi);
+        --lo: var(--blue-lo);
       }
 
       .key.enter {
@@ -635,7 +665,6 @@
 
       .end {
         display: grid;
-        align-content: center;
         justify-items: center;
         gap: 10px;
         text-align: center;
@@ -721,7 +750,7 @@
 
       /* Sous le mot, ce qu'il est, et sa définition s'il est peu courant. */
       .end .explain {
-        max-width: 360px;
+        max-width: min(100%, 600px);
         display: grid;
         gap: 4px;
         font-size: 15px;
@@ -741,10 +770,6 @@
         color: var(--lavender);
       }
 
-      .end .explain small {
-        font-size: 12px;
-      }
-
       .end .error {
         font-size: 18px;
         color: var(--lavender);
@@ -758,6 +783,7 @@
         display: grid;
         place-items: center;
         padding: 16px;
+        overflow-y: auto;
         background: rgba(8, 7, 26, 0.86);
       }
 
@@ -807,6 +833,12 @@
         --cell: 34px;
       }
 
+      .rules .key {
+        --px: 2px;
+        width: 34px;
+        height: 34px;
+      }
+
       .rules .cell.small {
         --cell: 20px;
       }
@@ -843,6 +875,7 @@
     <script src="exit-guard.js"></script>
     <script src="voix.js"></script>
     <script src="explications.js"></script>
+    <script src="tirage.js"></script>
   </head>
   <body>
     <div class="sky" id="sky" aria-hidden="true"></div>
@@ -882,11 +915,9 @@
         </div>
       </section>
 
-      <div class="stage">
-        <div class="board" id="board">
-          <div class="grid" id="grid"></div>
-          <div class="loading" id="loading">Chargement…</div>
-        </div>
+      <div class="board" id="board">
+        <div class="grid" id="grid"></div>
+        <div class="loading" id="loading">Chargement…</div>
       </div>
 
       <div class="dock">
@@ -928,6 +959,13 @@
               ><strong>Sombre</strong> : la lettre n'est pas dans le mot.</span
             >
           </li>
+          <li>
+            <span class="key hint bevel notch" data-icon="bulb"></span>
+            <span
+              ><strong>Ampoule</strong> : elle pose une bonne lettre, mais ta
+              série repart de zéro.</span
+            >
+          </li>
         </ul>
         <button class="btn bevel notch" id="helpClose">J'ai compris</button>
       </div>
@@ -947,16 +985,18 @@
       const KEYBOARD_LAYOUT = [
         ["A", "Z", "E", "R", "T", "Y", "U", "I", "O", "P"],
         ["Q", "S", "D", "F", "G", "H", "J", "K", "L", "M"],
-        ["W", "X", "C", "V", "B", "N", "BACK", "ENTER"],
+        ["HINT", "W", "X", "C", "V", "B", "N", "BACK", "ENTER"],
       ]
 
       // La taille des cases suit la hauteur vraiment visible : dans l'appli
-      // installée sur Android, 100vh compte aussi la barre d'état.
+      // installée sur Android, 100vh compte aussi la barre d'état. On observe
+      // le ciel, qui couvre l'écran : à une rotation, « resize » arrive parfois
+      // avant la nouvelle mise en page.
       const root = document.documentElement
       const fitHeight = () =>
         root.style.setProperty("--vh", `${root.clientHeight}px`)
       fitHeight()
-      window.addEventListener("resize", fitHeight)
+      new ResizeObserver(fitHeight).observe(document.getElementById("sky"))
 
       const reduceMotion = window.matchMedia(
         "(prefers-reduced-motion: reduce)",
@@ -1002,6 +1042,7 @@
           "...#..../...##.../..###.#./.######./.######./###..###/###..###/.######.",
         crown:
           "#...#...#/##.###.##/#########/#########/#########/........./#########",
+        bulb: "..###../.#####./#######/#######/.#####./..###../......./..###../..###..",
         enter:
           "........#/........#/..#.....#/.##.....#/#########/.##....../..#......",
         back: "..#########/.#..#...#.#/#....#.#..#/#.....#...#/#....#.#..#/.#..#...#.#/..#########",
@@ -1170,6 +1211,7 @@
       let currentGuess = [] // une lettre par colonne, null si vide
       let lockedPositions = new Set() // colonnes dont la lettre est trouvée
       let keyboardState = {} // lettre -> 'correct' | 'present' | 'absent'
+      let hinted = false // une lettre du mot a été donnée par l'ampoule
       let gameOver = false
       let busy = true // pendant une animation, le clavier attend
       let timers = []
@@ -1223,18 +1265,15 @@
         candidateWords = candidates
       }
 
-      function pickSecret() {
-        return candidateWords[Math.floor(Math.random() * candidateWords.length)]
-      }
-
       function initGame() {
         timers.forEach(clearTimeout)
         timers = []
-        secretWord = pickSecret()
+        secretWord = drawWord("sutom", candidateWords)
         wordLength = secretWord.length
         currentRow = 0
         lockedPositions = new Set([0])
         keyboardState = {}
+        hinted = false
         currentGuess = buildPrefilledGuess()
         gameOver = false
         busy = false
@@ -1287,6 +1326,11 @@
       }
 
       const keyButtons = {}
+      const SPECIAL_KEYS = {
+        ENTER: ["wide enter", "Valider", ICONS.enter, submitGuess],
+        BACK: ["wide", "Effacer", ICONS.back, deleteLetter],
+        HINT: ["hint", "Indice", ICONS.bulb, useHint],
+      }
 
       function buildKeyboard() {
         const kbEl = $("keyboard")
@@ -1295,23 +1339,17 @@
           rowEl.className = "keyboard-row"
           row.forEach((key) => {
             const btn = document.createElement("button")
-            btn.className = "key bevel notch"
             keyButtons[key] = btn
-            if (key === "ENTER") {
-              btn.classList.add("wide", "enter")
-              btn.setAttribute("aria-label", "Valider")
-              btn.innerHTML = pixelSvg(ICONS.enter)
-              btn.onclick = () => submitGuess()
-            } else if (key === "BACK") {
-              btn.classList.add("wide")
-              btn.setAttribute("aria-label", "Effacer")
-              btn.innerHTML = pixelSvg(ICONS.back)
-              btn.onclick = () => deleteLetter()
-            } else {
-              btn.setAttribute("aria-label", key)
-              btn.innerHTML = pixelSvg(GLYPHS[key])
-              btn.onclick = () => typeLetter(key)
-            }
+            const [cls, label, art, action] = SPECIAL_KEYS[key] ?? [
+              "",
+              key,
+              GLYPHS[key],
+              () => typeLetter(key),
+            ]
+            btn.className = `key bevel notch ${cls}`
+            btn.setAttribute("aria-label", label)
+            btn.innerHTML = pixelSvg(art)
+            btn.onclick = action
             rowEl.appendChild(btn)
           })
           kbEl.appendChild(rowEl)
@@ -1354,15 +1392,39 @@
         }
       }
 
+      // L'ampoule pose la première lettre qui manque encore. Comme dans
+      // Anagramme, la série repart de zéro et ce mot n'y comptera pas.
+      function useHint() {
+        if (gameOver || busy) return
+        const i = [...secretWord].findIndex((_, i) => !lockedPositions.has(i))
+        if (i === -1) return
+        wakeAudio(600)
+        if (window.ExitGuard) ExitGuard.setActive(true)
+        hinted = true
+        lockedPositions.add(i)
+        currentGuess[i] = secretWord[i]
+        keyboardState[secretWord[i]] = "correct"
+        updateKeys()
+        prepareRow()
+        const cell = rowCells(currentRow)[i]
+        cell.classList.remove("glitch")
+        SFX.correct(i)
+        if (!reduceMotion) {
+          cell.classList.add("bump")
+          sparks(cell)
+        }
+        editScores((scores) => (scores.currentStreak = 0))
+      }
+
       function updateCurrentRowDisplay() {
         const cells = rowCells(currentRow)
         const next = currentGuess.findIndex((c) => !c)
         Array.from(cells).forEach((cell, i) => {
+          cell.classList.toggle("cursor", i === next)
           if (lockedPositions.has(i)) return
           if (setLetter(cell, currentGuess[i]) && currentGuess[i]) {
             restartClass(cell, "typed")
           }
-          cell.classList.toggle("cursor", i === next)
         })
       }
 
@@ -1611,22 +1673,29 @@
         }
       }
 
-      function saveResult(won) {
+      function editScores(edit) {
         const scores = getScores()
+        edit(scores)
+        writeStore(SCORES_KEY, JSON.stringify(scores))
+        updateScoreboard(scores, true)
+      }
+
+      function saveResult(won) {
         let newRecord = false
-        if (won) {
+        editScores((scores) => {
+          if (!won) {
+            scores.losses++
+            scores.currentStreak = 0
+            return
+          }
           scores.wins++
+          if (hinted) return
           scores.currentStreak++
           if (scores.currentStreak > scores.bestStreak) {
             scores.bestStreak = scores.currentStreak
             newRecord = scores.bestStreak > 1
           }
-        } else {
-          scores.losses++
-          scores.currentStreak = 0
-        }
-        writeStore(SCORES_KEY, JSON.stringify(scores))
-        updateScoreboard(scores, true)
+        })
         return newRecord
       }
 
