@@ -100,7 +100,20 @@ ou modifies un jeu, pour que tout reste cohérent et fonctionne en production
   calcule sur la place qu'a prise le conteneur (`clientHeight` en JS, comme
   tetris), ou sur `--vh`, le `clientHeight` de `html` posé par un petit
   script dans le `<head>`, avant le premier affichage (2048, sudoku,
-  lettris).
+  lettris). À une rotation, « resize » arrive parfois avant la nouvelle mise
+  en page : Sutom observe plutôt, par un `ResizeObserver`, un élément en
+  `position: fixed; inset: 0`.
+
+- **Centrage** : pas de `display: grid; place-items: center` sur un conteneur
+  dont la hauteur vient d'ailleurs (`flex: 1`, `aspect-ratio`). L'iPad de la
+  famille y place mal le contenu : chiffres en haut des cases (sudoku), ronds
+  hors des leurs (les amis de 10). Préférer `margin: auto` dans une colonne
+  flex, ou `inset` en % dans une case carrée.
+- **Colonne qui remplit l'écran** : ses enfants prennent `flex: none`. Sans
+  place, la page défile au lieu de les empiler. Dans Sutom, sur l'iPad, le
+  plateau passait à moitié sur le clavier (janvier 2027) ; non reproduit dans
+  un WebKit récent, sans doute un conteneur `flex: 1` plus court que son
+  contenu.
 
 - **Langue** : toute l'interface est en **français**.
 - **Couleurs** : accent principal `#4a90e2` (bleu), fond de page `#f0f2f5`.
@@ -234,7 +247,7 @@ iMessage…).
 
 Le menu de l'accueil (le bouton rond en haut à droite) ouvre « Quoi de
 neuf ? ». Une pastille turquoise signale ce que le joueur n'a pas encore vu.
-**Toute PR qu'un joueur remarque** (nouveau jeu, nouvelle tenue, nouveau mode,
+**Tout changement qu'un joueur remarque** (nouveau jeu, nouvelle tenue, nouveau mode,
 souci réparé) ajoute une entrée **en tête** du bloc
 `<script type="application/json" id="nouveautes-data">` de `index.html` :
 
@@ -251,8 +264,8 @@ souci réparé) ajoute une entrée **en tête** du bloc
 - `texte` : une ou deux phrases pour un enfant ou un parent, en tutoyant. On
   dit ce qui change pour le joueur, pas comment c'est fait. Les espaces
   insécables devant « ! ? : » se posent tout seuls.
-- La date est celle du jour où l'on écrit l'entrée. Une même PR peut avoir
-  plusieurs entrées, une par jeu.
+- La date est celle du jour où l'on écrit l'entrée. Un même changement peut
+  avoir plusieurs entrées, une par jeu.
 - On n'efface pas d'anciennes entrées : la pastille compte les entrées déjà
   vues, et celles d'au-dessus sont nouvelles.
 
@@ -291,9 +304,11 @@ vraiment réglé.
 
 ## Déploiement (pour info)
 
-- Push sur `main` → publication sur GitHub Pages.
+- Push sur `main` → publication sur GitHub Pages. **Une PR n'est pas
+  obligatoire** (Ivan, le 2027-01-01) : un changement fini et vérifié se pousse
+  directement sur `main`.
 - Chaque PR → preview isolée déployée automatiquement, avec lien posté en
-  commentaire. C'est cette preview qui sert à tester un nouveau jeu avant merge.
+  commentaire : utile pour faire essayer un nouveau jeu avant merge.
 - **Tout workflow qui écrit sur `gh-pages` rejoint le groupe de concurrence
   `gh-pages` avec `queue: max`** (donc `cancel-in-progress: false`). Sans la
   file, GitHub ne garde qu'un run en attente par groupe et annule l'autre en
