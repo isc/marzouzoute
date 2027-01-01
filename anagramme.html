@@ -35,8 +35,15 @@
         box-sizing: border-box;
       }
 
+      /* Le bassin et les rayons du tourbillon débordent de l'écran : le body
+         les coupe, sinon la page s'agrandit et se met à défiler. Sans
+         overflow sur html, celui du body irait à la fenêtre et ne couperait
+         rien. */
       html {
-        height: 100%;
+        min-height: 100%;
+        display: flex;
+        flex-direction: column;
+        overflow-x: hidden;
       }
 
       body {
@@ -48,8 +55,10 @@
           #fbe9f3 45%,
           #ebe5ff 100%
         );
-        height: 100%;
-        overflow-x: hidden;
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
         -webkit-tap-highlight-color: transparent;
         -webkit-user-select: none;
         user-select: none;
@@ -64,9 +73,10 @@
       }
 
       .app {
+        flex: 1;
+        width: 100%;
         max-width: 520px;
-        height: 100%;
-        min-height: 560px;
+        min-height: 540px;
         margin: 0 auto;
         padding: calc(8px + env(safe-area-inset-top)) 16px
           calc(12px + env(safe-area-inset-bottom));
@@ -299,38 +309,43 @@
         opacity: 0;
       }
 
-      /* Le mot trouvé descendu, ce qu'il est et sa définition s'il est peu
-         courant prennent la place des cases. */
-      .explain {
-        top: 4px;
+      /* Le mot trouvé descendu, ce qu'il est et sa définition prennent la
+         place des cases. Sous lui, le mot du jeu, si c'en est un autre. */
+      .explain,
+      .other {
         left: 0;
         right: 0;
-        display: grid;
-        gap: 4px;
-        padding: 0 8px;
         text-align: center;
-        font-size: 1.05rem;
         line-height: 1.3;
         opacity: 0;
         transition: opacity 0.6s;
         pointer-events: none;
       }
 
-      .stage.show .explain {
+      .explain {
+        top: 4px;
+        display: grid;
+        gap: 4px;
+        padding: 0 8px;
+        font-size: 1.05rem;
+      }
+
+      .other {
+        top: calc(var(--cy) + var(--word-h) / 2 + 16px);
+        font-size: 1.2rem;
+      }
+
+      .stage.show :is(.explain, .other) {
         opacity: 1;
         transition-delay: 0.5s;
       }
 
-      .explain b {
+      :is(.explain, .other) b {
         color: var(--violet);
       }
 
       .explain .definition {
         color: var(--ink-soft);
-      }
-
-      .explain small {
-        font-size: 0.8em;
       }
 
       /* ===== Les billes ===== */
@@ -713,6 +728,9 @@
         <div class="eye" aria-hidden="true"></div>
         <div class="halo" aria-hidden="true"><div class="rays"></div></div>
         <div class="explain" id="explain"></div>
+        <p class="other hidden" id="other">
+          Tu pouvais aussi trouver <b id="otherWord"></b>&nbsp;!
+        </p>
         <section class="sheet hidden" id="help">
           <h2>Comment jouer</h2>
           <button class="icon-btn" id="helpClose" aria-label="Fermer">
@@ -742,7 +760,8 @@
               L'ampoule pose une bonne lettre, mais ta série repart de zéro.
             </li>
             <li style="--c: #7457ea">
-              Le bouton « Mélanger » fait tourbillonner les lettres.
+              Le bouton « Mélanger » fait tourbillonner les lettres. Si ton mot
+              est complet mais faux, il les reprend toutes.
             </li>
             <li style="--c: #d6409a">
               Trouve le mot : il s'illumine, et ta série grimpe !
@@ -799,6 +818,7 @@
 
     <script src="voix.js"></script>
     <script src="explications.js"></script>
+    <script src="tirage.js"></script>
     <script>
       const SCORES_KEY = "anagramme-scores"
       const SOUND_KEY = "anagramme-son"
@@ -886,6 +906,20 @@
         return str.normalize("NFD").replace(/\p{M}/gu, "").toUpperCase()
       }
 
+      // Les vrais mots faits des mêmes lettres qu'un mot du jeu : « niche » pour
+      // « chien » (outils/anagrammes.js). Sans eux, seul le mot tiré est juste.
+      const anagrams = new Set()
+      async function loadAnagrams() {
+        try {
+          const res = await fetch("anagrammes.txt")
+          if (!res.ok) return
+          for (const line of (await res.text()).split("\n"))
+            if (line && !line.startsWith("#")) anagrams.add(line)
+        } catch (err) {
+          // hors ligne : on réessaiera au mot suivant
+        }
+      }
+
       async function loadWords() {
         if (words) return words
         try {
@@ -914,7 +948,7 @@
         const [min, max] = LEVEL_RANGES[currentLevel]
         const pool = words.filter((w) => w.length >= min && w.length <= max)
         const source = pool.length > 0 ? pool : words
-        return source[Math.floor(Math.random() * source.length)]
+        return drawWord("anagramme", source, currentLevel)
       }
 
       function shuffleArray(arr) {
@@ -1438,6 +1472,7 @@
       async function initGame() {
         // Nouveau mot : rien n'est encore joué, on ne garde pas la sortie.
         if (window.ExitGuard) ExitGuard.setActive(false)
+        if (!anagrams.size) loadAnagrams()
         await loadWords()
         round++
         const now = performance.now()
@@ -1510,16 +1545,15 @@
       // On réagit une fois la dernière bille posée.
       function checkAnswer() {
         const guess = slots.map((id) => tiles[id].norm).join("")
-        // Un autre mot de la liste, fait des mêmes lettres, est juste aussi.
-        const found =
-          guess === normalizedWord
-            ? secretWord
-            : words.find((w) => normalize(w) === guess)
-        if (found) {
+        // Un autre vrai mot fait des mêmes lettres est juste aussi.
+        if (guess === normalizedWord || anagrams.has(guess)) {
           gameOver = true
           if (window.ExitGuard) ExitGuard.setActive(false)
           registerWin()
-          Explications.show($("explain"), found, { kid: true })
+          Explications.show($("explain"), guess, { kid: true })
+          // « liât » est juste, mais c'est « lait » qu'un enfant connaît.
+          $("otherWord").textContent = secretWord
+          $("other").classList.toggle("hidden", guess === normalizedWord)
           setButtons({ disabled: true, done: false })
           updatePads()
           later(illuminate, flightMs() + 80)
@@ -1643,6 +1677,16 @@
 
       function shuffleSource() {
         if (gameOver) return
+        // Un mot complet et faux : toutes ses lettres repartent d'abord dans le
+        // tourbillon, sauf celles de l'indice, qui sont à leur place.
+        if (!slots.includes(null))
+          move(() => {
+            slots.forEach((id, i) => {
+              if (hintedSlots.has(i)) return
+              slots[i] = null
+              tiles[id].used = false
+            })
+          })
         // Seul l'ordre sur le cercle change ; tiles[] reste indexé par id.
         const unusedIds = displayOrder.filter((id) => !tiles[id].used)
         if (unusedIds.length <= 1) return
